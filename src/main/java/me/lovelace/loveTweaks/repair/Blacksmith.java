@@ -25,9 +25,11 @@ import java.util.logging.Level;
 
 /** Persistent blacksmith service, bound to a LoveEssential NPC. */
 public final class Blacksmith implements Listener, AutoCloseable {
-    static final int[] SLOTS = java.util.stream.IntStream.range(9, 27).toArray();
-    /** Header control button (pay / status), footer extra button (return or collect), Back and Close (gui_gen, 36 slots). */
-    static final int PAY = 4, COLLECT = 33, BACK = 34, CLOSE = 35;
+    /** 45 slots (gui_gen): header, glass row, two work rows of draft slots (kept at 18 so stored orders stay valid), footer. */
+    static final int SIZE = 45;
+    static final int[] SLOTS = java.util.stream.IntStream.range(18, 36).toArray();
+    /** Header control button (pay / status), footer extra button (return or collect), Back and Close (gui_gen, 45 slots). */
+    static final int PAY = 4, COLLECT = 42, BACK = 43, CLOSE = 44;
     private final GuiText gui;
     private final JavaPlugin plugin;
     private final NpcIntegration npcs;
@@ -78,7 +80,7 @@ public final class Blacksmith implements Listener, AutoCloseable {
         // Close first: InventoryCloseEvent returns any old draft before the new view is rendered.
         player.closeInventory();
         Menu menu = new Menu(player.getUniqueId(), fromHub);
-        menu.inventory = Bukkit.createInventory(menu, 36, GuiItemUtil.colorize(player, gui.text("repair-title")));
+        menu.inventory = Bukkit.createInventory(menu, SIZE, GuiItemUtil.colorize(player, gui.text("repair-title")));
         refresh(player, menu);
         player.openInventory(menu.inventory);
     }
@@ -101,8 +103,8 @@ public final class Blacksmith implements Listener, AutoCloseable {
         }
         ItemStack filler = button(player, "GRAY_STAINED_GLASS_PANE", " ");
         // Header and footer are glass except the head, the control button, the extra button, Back and Close.
-        for (int i = 0; i < 9; i++) inv.setItem(i, filler);
-        for (int i = 27; i < 36; i++) inv.setItem(i, filler);
+        for (int i = 0; i < 18; i++) inv.setItem(i, filler);
+        for (int i = SIZE - 9; i < SIZE; i++) inv.setItem(i, filler);
         inv.setItem(0, head(player, GuiHeads.NPC, gui.text("repair-info"), gui.lore("repair-info-lore")));
         inv.setItem(CLOSE, head(player, GuiHeads.BARRIER, gui.text("close"), List.of()));
         if (menu.fromHub) inv.setItem(BACK, head(player, GuiHeads.BACK, gui.text("back"), List.of()));
@@ -114,8 +116,11 @@ public final class Blacksmith implements Listener, AutoCloseable {
             if (ready) inv.setItem(COLLECT, head(player, GuiHeads.DELETE_YES, gui.text("collect"), gui.lore("collect-lore")));
             return;
         }
-        // Nothing placed: no pay button and no return button (a button that cannot be used is not shown).
-        if (order.emptyItems()) return;
+        // Nothing placed: the centre of the header says nothing is being repaired; no pay and no return button.
+        if (order.emptyItems()) {
+            inv.setItem(PAY, head(player, GuiHeads.INFO, gui.text("idle"), gui.lore("idle-lore")));
+            return;
+        }
         inv.setItem(COLLECT, head(player, GuiHeads.DELETE_NO, gui.text("return"), gui.lore("return-lore")));
         if (!settings().enabled()) { inv.setItem(PAY, blocked(player, "", "reason-disabled")); return; }
         var economy = service.economy();
