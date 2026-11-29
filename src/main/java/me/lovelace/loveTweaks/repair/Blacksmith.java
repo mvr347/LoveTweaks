@@ -26,7 +26,9 @@ import java.util.logging.Level;
 /** Persistent blacksmith service, bound to a LoveEssential NPC. */
 public final class Blacksmith implements Listener, AutoCloseable {
     static final int[] SLOTS = java.util.stream.IntStream.range(9, 27).toArray();
-    static final int PAY = 30, COLLECT = 32, CLOSE = 35;
+    /** Header control button (pay / status), footer extra button (return or collect), Back and Close (gui_gen, 36 slots). */
+    static final int PAY = 4, COLLECT = 33, BACK = 34, CLOSE = 35;
+    private final GuiText gui;
     private final JavaPlugin plugin;
     private final NpcIntegration npcs;
     private final Supplier<String> heraldKey;
@@ -39,8 +41,9 @@ public final class Blacksmith implements Listener, AutoCloseable {
 
     public static final class Menu implements InventoryHolder {
         private final UUID owner;
+        private final boolean fromHub;
         private Inventory inventory;
-        Menu(UUID owner) { this.owner = owner; }
+        Menu(UUID owner, boolean fromHub) { this.owner = owner; this.fromHub = fromHub; }
         @Override public Inventory getInventory() { return inventory; }
     }
     public Blacksmith(JavaPlugin plugin, NpcIntegration npcs, Supplier<String> heraldKey) throws Exception {
@@ -48,7 +51,7 @@ public final class Blacksmith implements Listener, AutoCloseable {
     }
     Blacksmith(JavaPlugin plugin, NpcIntegration npcs, Supplier<String> heraldKey,
                RepairStore store, LongSupplier clock) throws Exception {
-        this.plugin = plugin; this.npcs = npcs; this.heraldKey = heraldKey; this.store = store;
+        this.plugin = plugin; this.gui = new GuiText(plugin); this.npcs = npcs; this.heraldKey = heraldKey; this.store = store;
         try { service = new RepairService(store, this::settings, () -> LoveCore.service(LoveEconomy.class), clock, plugin); }
         catch (Exception failure) { store.close(); throw failure; }
         Bukkit.getPluginManager().registerEvents(this, plugin);
@@ -67,13 +70,15 @@ public final class Blacksmith implements Listener, AutoCloseable {
         plugin.getLogger().log(Level.SEVERE, "Не удалось изменить заказ кузнеца " + player.getUniqueId(), failure);
         message(player, "storage-error");
     }
-    public void open(Player player) {
+    public void open(Player player) { open(player, false); }
+    /** {@code fromHub}: the menu was opened from the craftsman hub, so it has a Back button to it. */
+    public void open(Player player, boolean fromHub) {
         if (closed) return;
         if (!settings().enabled() && service.order(player.getUniqueId()).emptyItems()) { message(player, "disabled"); return; }
         // Close first: InventoryCloseEvent returns any old draft before the new view is rendered.
         player.closeInventory();
-        Menu menu = new Menu(player.getUniqueId());
-        menu.inventory = Bukkit.createInventory(menu, 36, GuiItemUtil.colorize(player, settings().text("title")));
+        Menu menu = new Menu(player.getUniqueId(), fromHub);
+        menu.inventory = Bukkit.createInventory(menu, 36, GuiItemUtil.colorize(player, gui.text("repair-title")));
         refresh(player, menu);
         player.openInventory(menu.inventory);
     }
@@ -95,31 +100,45 @@ public final class Blacksmith implements Listener, AutoCloseable {
             inv.setItem(SLOTS[i], item != null && service.ready(menu.owner) ? RepairSettings.repaired(item) : item);
         }
         ItemStack filler = button(player, "GRAY_STAINED_GLASS_PANE", " ");
+        // Header and footer are glass except the head, the control button, the extra button, Back and Close.
         for (int i = 0; i < 9; i++) inv.setItem(i, filler);
         for (int i = 27; i < 36; i++) inv.setItem(i, filler);
-        inv.setItem(0, button(player, "ANVIL", text("info"), text("hint-place"), text("hint-lock"), text("hint-close")));
-        inv.setItem(CLOSE, button(player, "BARRIER", text("close")));
+        inv.setItem(0, head(player, GuiHeads.NPC, gui.text("repair-info"), gui.lore("repair-info-lore")));
+        inv.setItem(CLOSE, head(player, GuiHeads.BARRIER, gui.text("close"), List.of()));
+        if (menu.fromHub) inv.setItem(BACK, head(player, GuiHeads.BACK, gui.text("back"), List.of()));
         if (order.paid()) {
             boolean ready = service.ready(menu.owner);
-            inv.setItem(PAY, button(player, ready ? "LIME_DYE" : "CLOCK", text(ready ? "ready" : "working"),
-                    text("time-left", "<seconds>", String.valueOf(service.secondsLeft(menu.owner)))));
-            inv.setItem(COLLECT, button(player, ready ? "CHEST" : "GRAY_DYE", text(ready ? "collect" : "locked")));
+            String seconds = String.valueOf(service.secondsLeft(menu.owner));
+            inv.setItem(PAY, ready ? head(player, GuiHeads.DELETE_YES, gui.text("ready"), gui.lore("ready-lore"))
+                    : head(player, GuiHeads.INFO, gui.text("working"), gui.lore("working-lore", "<seconds>", seconds)));
+            if (ready) inv.setItem(COLLECT, head(player, GuiHeads.DELETE_YES, gui.text("collect"), gui.lore("collect-lore")));
             return;
         }
-        inv.setItem(COLLECT, button(player, "CHEST", text("return")));
-        if (order.emptyItems()) { inv.setItem(PAY, button(player, "GRAY_DYE", text("empty"))); return; }
-        if (!settings().enabled()) { inv.setItem(PAY, button(player, "GRAY_DYE", text("disabled"))); return; }
+        // Nothing placed: no pay button and no return button (a button that cannot be used is not shown).
+        if (order.emptyItems()) return;
+        inv.setItem(COLLECT, head(player, GuiHeads.DELETE_NO, gui.text("return"), gui.lore("return-lore")));
+        if (!settings().enabled()) { inv.setItem(PAY, blocked(player, "", "reason-disabled")); return; }
         var economy = service.economy();
-        if (economy.isEmpty()) { inv.setItem(PAY, button(player, "GRAY_DYE", text("no-economy"))); return; }
+        if (economy.isEmpty()) { inv.setItem(PAY, blocked(player, "", "reason-no-economy")); return; }
         try {
             var quote = service.quote(menu.owner);
             boolean has = economy.get().has(player, quote.price());
-            inv.setItem(PAY, button(player, has ? "LIME_DYE" : "GRAY_DYE", text(has ? "pay" : "no-money"),
-                    text("price", "<price>", currency.format(quote.price())),
-                    text("duration", "<seconds>", String.valueOf(quote.seconds())), text("hint-lock")));
+            String price = currency.format(quote.price());
+            inv.setItem(PAY, has
+                    ? head(player, GuiHeads.DELETE_YES, gui.text("pay"), gui.lore("pay-lore", "<price>", price,
+                            "<seconds>", String.valueOf(quote.seconds())))
+                    : blocked(player, price, "reason-no-money"));
         } catch (RuntimeException badConfig) {
-            inv.setItem(PAY, button(player, "GRAY_DYE", text("invalid-config")));
+            inv.setItem(PAY, blocked(player, "", "reason-invalid-config"));
         }
+    }
+    private ItemStack head(Player player, String texture, String name, List<String> lore) {
+        return GuiItemUtil.buildItem(player, texture, name, lore);
+    }
+    /** The pay button as the standard's inactive state: a name with "Недоступно", the reason in the lore. */
+    private ItemStack blocked(Player player, String price, String reasonKey) {
+        return head(player, GuiHeads.DELETE_NO, gui.text("pay-blocked"),
+                gui.lore("pay-blocked-lore", "<price>", price, "<reason>", gui.text(reasonKey)));
     }
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void npcClick(NpcClickEvent event) {
@@ -169,7 +188,17 @@ public final class Blacksmith implements Listener, AutoCloseable {
         event.setCancelled(true);
         try {
             RepairOrder order = service.order(menu.owner);
+            // A slot of the frame without a button holds glass: clicking it does nothing.
+            if (top && (event.getRawSlot() == PAY || event.getRawSlot() == COLLECT || event.getRawSlot() == BACK)) {
+                ItemStack shown = menu.inventory.getItem(event.getRawSlot());
+                if (shown == null || shown.getType() == Material.GRAY_STAINED_GLASS_PANE) return;
+            }
             if (top && event.getRawSlot() == CLOSE) { player.closeInventory(); return; }
+            if (top && event.getRawSlot() == BACK && menu.fromHub) {
+                // Back is only a click on a button: the draft stays in the order, the hub opens (it closes this menu first).
+                hub.open(player);
+                return;
+            }
             if (top && event.getRawSlot() == PAY) {
                 if (event.getClick() != ClickType.LEFT) return;
                 switch (service.pay(player)) {
