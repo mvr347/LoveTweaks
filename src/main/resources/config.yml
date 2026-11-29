@@ -674,9 +674,14 @@ blacksmith:
     anchors:
       plugin: LoveClaims
       command: 'ac master'
+      # 2026-11-29: старый NPC «Мастер Якорей» (метка loveclaims:role) тоже открывает мастерскую, а не своё окно.
+      # true: ремесленник один, как просил владелец; false: старый NPC работает сам по себе.
+      legacy-npc: true
     banner:
       plugin: LoveClans
       command: 'clan banner'
+      # 2026-11-29: NPC знамени, привязанный в LoveClans (clans.banner.npc-key), тоже открывает мастерскую.
+      legacy-npc: true
   text:
     hub-title: '&8Мастерская'
     hub-npc: '&6Ремесленник'
