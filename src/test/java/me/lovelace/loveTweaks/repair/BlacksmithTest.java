@@ -226,12 +226,12 @@ class BlacksmithTest {
     }
     @Test void guiShiftDepositPayAndLockedExtractionBlocksNumberDoubleAndDrag() throws Exception {
         gui(); ItemStack original = richSword(); player.getInventory().setItem(0, original); funds();
-        click(36 + 27, ClickType.SHIFT_LEFT, InventoryAction.MOVE_TO_OTHER_INVENTORY);
+        click(Blacksmith.SIZE + 27, ClickType.SHIFT_LEFT, InventoryAction.MOVE_TO_OTHER_INVENTORY);
         assertNull(player.getInventory().getItem(0)); assertEquals(original, order().items().getFirst());
         click(Blacksmith.PAY, ClickType.LEFT, InventoryAction.PICKUP_ALL); assertTrue(order().paid());
         for (ClickType type : List.of(ClickType.LEFT, ClickType.RIGHT, ClickType.SHIFT_LEFT, ClickType.NUMBER_KEY, ClickType.DROP, ClickType.SWAP_OFFHAND))
             assertTrue(click(Blacksmith.SLOTS[0], type, InventoryAction.PICKUP_ALL).isCancelled());
-        assertTrue(click(36, ClickType.DOUBLE_CLICK, InventoryAction.COLLECT_TO_CURSOR).isCancelled());
+        assertTrue(click(Blacksmith.SIZE, ClickType.DOUBLE_CLICK, InventoryAction.COLLECT_TO_CURSOR).isCancelled());
         var drag = new InventoryDragEvent(player.getOpenInventory(), new ItemStack(Material.STONE), new ItemStack(Material.STONE, 2), false, Map.of(Blacksmith.SLOTS[0], new ItemStack(Material.STONE)));
         Bukkit.getPluginManager().callEvent(drag); assertTrue(drag.isCancelled());
         player.closeInventory(); assertEquals(0, count(Material.DIAMOND_SWORD)); assertNotNull(order().items().getFirst());
@@ -250,7 +250,7 @@ class BlacksmithTest {
     @Test void emptyOrderShowsNoPayAndNoReturnButton() throws Exception {
         gui();
         var inv = player.getOpenInventory().getTopInventory();
-        assertEquals(Material.GRAY_STAINED_GLASS_PANE, inv.getItem(Blacksmith.PAY).getType(), "no pay button without items");
+        assertEquals(Material.PLAYER_HEAD, inv.getItem(Blacksmith.PAY).getType(), "the centre says nothing is being repaired");
         assertEquals(Material.GRAY_STAINED_GLASS_PANE, inv.getItem(Blacksmith.COLLECT).getType(), "no return button without items");
         assertEquals(Material.GRAY_STAINED_GLASS_PANE, inv.getItem(Blacksmith.BACK).getType(), "no Back when not opened from the hub");
         assertEquals(Material.PLAYER_HEAD, inv.getItem(Blacksmith.CLOSE).getType());
