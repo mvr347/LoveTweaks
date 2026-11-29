@@ -130,6 +130,30 @@ public final class Blacksmith implements Listener, AutoCloseable {
         if (hub.shouldOpen()) hub.open(event.getPlayer());
         else open(event.getPlayer());
     }
+    /**
+     * The older single-purpose craftsmen (the anchor master of LoveClaims, the banner NPC of LoveClans) are the same
+     * craftsman now: a click on them shows the hub too. Runs before their own handlers (LOW) and cancels the event, so
+     * they do not open their windows next to it. Their NPCs are recognised without sharing classes: the anchor master by
+     * its owner tag, the banner NPC by the key LoveClans keeps in its config.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void legacyCraftsmanClick(NpcClickEvent event) {
+        if (!hub.shouldOpen() || !isLegacyCraftsman(event.npc())) return;
+        event.setCancelled(true);
+        if (event.click() == NpcClick.RIGHT) hub.open(event.getPlayer());
+    }
+
+    private boolean isLegacyCraftsman(NpcHandle npc) {
+        if (npc == null) return false;
+        if (plugin.getConfig().getBoolean("blacksmith.hub.anchors.legacy-npc", true)
+                && "anchor_upgrader".equals(npc.tag("loveclaims:role").orElse(null))) return true;
+        if (!plugin.getConfig().getBoolean("blacksmith.hub.banner.legacy-npc", true)) return false;
+        var clans = Bukkit.getPluginManager().getPlugin("LoveClans");
+        if (clans == null || !clans.isEnabled()) return false;
+        String key = clans.getConfig().getString("clans.banner.npc-key", "");
+        return !key.isBlank() && npcs.matches(key, npc);
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void protectNpc(EntityDamageByEntityEvent event) {
         if (npcs.isBound(settings().npcKey(), event.getEntity())) event.setCancelled(true);
