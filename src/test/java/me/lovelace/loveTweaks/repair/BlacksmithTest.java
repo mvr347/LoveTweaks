@@ -240,9 +240,24 @@ class BlacksmithTest {
     }
     @Test void greyPayButtonAndRepeatedClicksWithoutMoneyCannotStartRepair() throws Exception {
         put(0, damaged(Material.IRON_SWORD, 100)); gui();
-        assertEquals(Material.GRAY_DYE, player.getOpenInventory().getTopInventory().getItem(Blacksmith.PAY).getType());
+        var pay = player.getOpenInventory().getTopInventory().getItem(Blacksmith.PAY);
+        assertEquals(Material.PLAYER_HEAD, pay.getType());
+        String name = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(pay.getItemMeta().displayName());
+        assertTrue(name.contains("Недоступно"), "inactive state says so in the name: " + name);
         click(Blacksmith.PAY, ClickType.LEFT, InventoryAction.PICKUP_ALL); click(Blacksmith.PAY, ClickType.LEFT, InventoryAction.PICKUP_ALL);
         assertFalse(order().paid()); assertEquals(0, money.charges);
+    }
+    @Test void emptyOrderShowsNoPayAndNoReturnButton() throws Exception {
+        gui();
+        var inv = player.getOpenInventory().getTopInventory();
+        assertEquals(Material.GRAY_STAINED_GLASS_PANE, inv.getItem(Blacksmith.PAY).getType(), "no pay button without items");
+        assertEquals(Material.GRAY_STAINED_GLASS_PANE, inv.getItem(Blacksmith.COLLECT).getType(), "no return button without items");
+        assertEquals(Material.GRAY_STAINED_GLASS_PANE, inv.getItem(Blacksmith.BACK).getType(), "no Back when not opened from the hub");
+        assertEquals(Material.PLAYER_HEAD, inv.getItem(Blacksmith.CLOSE).getType());
+    }
+    @Test void backButtonAppearsOnlyWhenOpenedFromTheHub() throws Exception {
+        gui(); blacksmith.open(player, true);
+        assertEquals(Material.PLAYER_HEAD, player.getOpenInventory().getTopInventory().getItem(Blacksmith.BACK).getType());
     }
     @Test void fullInventoryOnClosingDraftKeepsItAcrossReopen() throws Exception {
         put(0, richSword()); gui();

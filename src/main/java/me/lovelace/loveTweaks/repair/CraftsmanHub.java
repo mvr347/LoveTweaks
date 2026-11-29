@@ -31,6 +31,7 @@ final class CraftsmanHub implements Listener {
 
     private final JavaPlugin plugin;
     private final Blacksmith smith;
+    private final GuiText gui;
 
     /** One entry of the work row. */
     private record Section(String material, String nameKey, String loreKey, Consumer<Player> action) {
@@ -55,6 +56,7 @@ final class CraftsmanHub implements Listener {
     CraftsmanHub(JavaPlugin plugin, Blacksmith smith) {
         this.plugin = plugin;
         this.smith = smith;
+        this.gui = new GuiText(plugin);
         Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
@@ -71,9 +73,9 @@ final class CraftsmanHub implements Listener {
     /** Sections in order; repair always, the others only when their plugin is on the server. */
     List<Section> sections() {
         List<Section> out = new ArrayList<>();
-        out.add(new Section("ANVIL", "hub-repair", "hub-repair-lore", smith::open));
-        if (pluginOn("anchors")) out.add(new Section("LODESTONE", "hub-anchors", "hub-anchors-lore", p -> run(p, "anchors")));
-        if (pluginOn("banner")) out.add(new Section("WHITE_BANNER", "hub-banner", "hub-banner-lore", p -> run(p, "banner")));
+        out.add(new Section(GuiHeads.SETTINGS, "hub-repair", "hub-repair-lore", p -> smith.open(p, true)));
+        if (pluginOn("anchors")) out.add(new Section(GuiHeads.MOVE_ANCHOR, "hub-anchors", "hub-anchors-lore", p -> run(p, "anchors")));
+        if (pluginOn("banner")) out.add(new Section(GuiHeads.MEMBERS, "hub-banner", "hub-banner-lore", p -> run(p, "banner")));
         return out;
     }
 
@@ -98,17 +100,16 @@ final class CraftsmanHub implements Listener {
         int[] slots = centered(Math.min(sections.size(), 7));
         Menu menu = new Menu(sections, slots);
         player.closeInventory();
-        menu.inventory = Bukkit.createInventory(menu, 27, GuiItemUtil.colorize(player, text("hub-title")));
+        menu.inventory = Bukkit.createInventory(menu, 27, GuiItemUtil.colorize(player, gui.text("hub-title")));
         ItemStack glass = GuiItemUtil.buildItem(player, "GRAY_STAINED_GLASS_PANE", " ", List.of());
         for (int i = 0; i < 9; i++) menu.inventory.setItem(i, glass);
         for (int i = 18; i < 27; i++) menu.inventory.setItem(i, glass);
-        menu.inventory.setItem(0, GuiItemUtil.buildItem(player, "ANVIL", text("hub-npc"), List.of(text("hub-npc-lore"))));
+        menu.inventory.setItem(0, GuiItemUtil.buildItem(player, GuiHeads.NPC, gui.text("hub-npc"), gui.lore("hub-npc-lore")));
         for (int i = 0; i < slots.length && i < sections.size(); i++) {
             Section s = sections.get(i);
-            menu.inventory.setItem(slots[i], GuiItemUtil.buildItem(player, s.material(), text(s.nameKey()),
-                    List.of(text(s.loreKey()), "", text("hub-click"))));
+            menu.inventory.setItem(slots[i], GuiItemUtil.buildItem(player, s.material(), gui.text(s.nameKey()), gui.lore(s.loreKey())));
         }
-        menu.inventory.setItem(CLOSE, GuiItemUtil.buildItem(player, "BARRIER", text("close"), List.of()));
+        menu.inventory.setItem(CLOSE, GuiItemUtil.buildItem(player, GuiHeads.BARRIER, gui.text("close"), List.of()));
         player.openInventory(menu.inventory);
     }
 
