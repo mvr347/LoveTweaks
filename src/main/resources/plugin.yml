@@ -6,6 +6,9 @@ depend: [LoveCore, LoveEssential]
 softdepend: [PlaceholderAPI, ItemsAdder, LoveChatFilter]
 
 commands:
+  craftsmanhub:
+    description: Служебная команда кнопки «Назад» из меню Мастера Якорей (работает только из этого меню)
+    usage: /craftsmanhub
   scrollcancel:
     description: Отменить перемещение по свитку
     usage: /scrollcancel

@@ -149,6 +149,15 @@ public final class LoveTweaks extends JavaPlugin {
         getCommand("lovetweaksadmin").setExecutor(adminCommand);
         getCommand("lovetweaksadmin").setTabCompleter(adminCommand);
 
+        // Back button of other plugins' craftsman menus (the anchor master): works only inside their short call window.
+        getCommand("craftsmanhub").setExecutor((sender, command, label, args) -> {
+            if (sender instanceof org.bukkit.entity.Player player && blacksmith != null
+                    && player.getMetadata("craftsman_back_until").stream().anyMatch(v -> v.asLong() > System.currentTimeMillis())) {
+                blacksmith.openHub(player);
+            }
+            return true;
+        });
+
         getCommand("scrollcancel").setExecutor(
                 new me.lovelace.loveTweaks.commands.ScrollCancelCommand(teleportScrollManager, coordTeleportScrollManager));
 
