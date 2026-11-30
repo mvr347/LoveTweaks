@@ -714,7 +714,7 @@ blacksmith:
       - '&8&m─────────────────────'
       - '&aЛКМ &8— &7открыть'
     close: '&cЗакрыть'
-    back: '&6Назад'
+    back: '&eНазад'
     repair-title: '&8Ремонт снаряжения'
     repair-info: '&6Кузнец'
     repair-info-lore:
