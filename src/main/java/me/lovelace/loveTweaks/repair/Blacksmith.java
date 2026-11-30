@@ -29,7 +29,7 @@ public final class Blacksmith implements Listener, AutoCloseable {
     static final int SIZE = 45;
     static final int[] SLOTS = java.util.stream.IntStream.range(18, 36).toArray();
     /** Header control button (pay / status), footer extra button (return or collect), Back and Close (gui_gen, 45 slots). */
-    static final int PAY = 4, COLLECT = 42, BACK = 43, CLOSE = 44;
+    static final int PAY = 4, COLLECT = 42, BACK = 43, CLOSE = 44, IDLE = 22;
     private final GuiText gui;
     private final JavaPlugin plugin;
     private final NpcIntegration npcs;
@@ -73,6 +73,8 @@ public final class Blacksmith implements Listener, AutoCloseable {
         message(player, "storage-error");
     }
     public void open(Player player) { open(player, false); }
+    /** The craftsman hub (used by the Back button of the other plugins' menus). */
+    public void openHub(Player player) { if (!closed) hub.open(player); }
     /** {@code fromHub}: the menu was opened from the craftsman hub, so it has a Back button to it. */
     public void open(Player player, boolean fromHub) {
         if (closed) return;
@@ -116,9 +118,10 @@ public final class Blacksmith implements Listener, AutoCloseable {
             if (ready) inv.setItem(COLLECT, head(player, GuiHeads.DELETE_YES, gui.text("collect"), gui.lore("collect-lore")));
             return;
         }
-        // Nothing placed: the centre of the header says nothing is being repaired; no pay and no return button.
+        // Nothing placed: the centre of the work zone says nothing is being repaired (it disappears with the first
+        // item); no pay and no return button.
         if (order.emptyItems()) {
-            inv.setItem(PAY, head(player, GuiHeads.INFO, gui.text("idle"), gui.lore("idle-lore")));
+            inv.setItem(IDLE, head(player, GuiHeads.INFO, gui.text("idle"), gui.lore("idle-lore")));
             return;
         }
         inv.setItem(COLLECT, head(player, GuiHeads.DELETE_NO, gui.text("return"), gui.lore("return-lore")));

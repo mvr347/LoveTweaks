@@ -250,7 +250,8 @@ class BlacksmithTest {
     @Test void emptyOrderShowsNoPayAndNoReturnButton() throws Exception {
         gui();
         var inv = player.getOpenInventory().getTopInventory();
-        assertEquals(Material.PLAYER_HEAD, inv.getItem(Blacksmith.PAY).getType(), "the centre says nothing is being repaired");
+        assertEquals(Material.PLAYER_HEAD, inv.getItem(Blacksmith.IDLE).getType(), "the work zone centre says nothing is being repaired");
+        assertEquals(Material.GRAY_STAINED_GLASS_PANE, inv.getItem(Blacksmith.PAY).getType(), "no pay button without items");
         assertEquals(Material.GRAY_STAINED_GLASS_PANE, inv.getItem(Blacksmith.COLLECT).getType(), "no return button without items");
         assertEquals(Material.GRAY_STAINED_GLASS_PANE, inv.getItem(Blacksmith.BACK).getType(), "no Back when not opened from the hub");
         assertEquals(Material.PLAYER_HEAD, inv.getItem(Blacksmith.CLOSE).getType());
