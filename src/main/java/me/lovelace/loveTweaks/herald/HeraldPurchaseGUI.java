@@ -149,7 +149,7 @@ public final class HeraldPurchaseGUI {
                     .replace("<max>", String.valueOf(cfg.getHeraldMaxDurationMinutes())));
         }
         var economy = LoveCore.service(LoveEconomy.class);
-        if (economy.isPresent() && !economy.get().has(player, cost)) {
+        if (economy.isPresent() && !me.lovelace.loveTweaks.utils.Bypass.active(player) && !economy.get().has(player, cost)) {
             // Clickable cycler (a cheaper duration may fit), so only add the reason, keep the texture.
             lore.addAll(heraldGui.durationUnaffordableLore());
         }
@@ -169,7 +169,7 @@ public final class HeraldPurchaseGUI {
         var economy = LoveCore.service(LoveEconomy.class);
         // Without LoveCore there is no economy and purchase() can never succeed, so the button must
         // not look clickable (it used to assume "has funds" here and then fail on click).
-        boolean hasFunds = economy.isPresent() && economy.get().has(player, cost);
+        boolean hasFunds = me.lovelace.loveTweaks.utils.Bypass.active(player) || (economy.isPresent() && economy.get().has(player, cost));
 
         if (!hasFunds) {
             String reason = economy.isPresent()

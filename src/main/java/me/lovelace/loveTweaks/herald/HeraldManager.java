@@ -160,14 +160,17 @@ public class HeraldManager {
             return PurchaseResult.REJECTED_PROFANITY;
         }
 
-        long cost = computeCost(durationMinutes, message.length());
-        var economy = LoveCore.service(LoveEconomy.class);
-        if (economy.isEmpty() || !economy.get().has(player, cost)) {
-            return PurchaseResult.INSUFFICIENT_FUNDS;
-        }
-        // charge() is the authority; has() above is only a pre-check.
-        if (!economy.get().charge(player, cost)) {
-            return PurchaseResult.INSUFFICIENT_FUNDS;
+        // /lea bypass lifts the price only; the slot order, the one-slot limit and the profanity check above still apply.
+        if (!me.lovelace.loveTweaks.utils.Bypass.active(player)) {
+            long cost = computeCost(durationMinutes, message.length());
+            var economy = LoveCore.service(LoveEconomy.class);
+            if (economy.isEmpty() || !economy.get().has(player, cost)) {
+                return PurchaseResult.INSUFFICIENT_FUNDS;
+            }
+            // charge() is the authority; has() above is only a pre-check.
+            if (!economy.get().charge(player, cost)) {
+                return PurchaseResult.INSUFFICIENT_FUNDS;
+            }
         }
 
         long durationMillis = TimeUnit.MINUTES.toMillis(durationMinutes);

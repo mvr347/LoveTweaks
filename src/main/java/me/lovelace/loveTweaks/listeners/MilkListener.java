@@ -44,7 +44,7 @@ public class MilkListener implements Listener {
     // Время окончания кулдауна для игрока (UUID -> System.currentTimeMillis() + cooldownMs)
     private final Cache<UUID, Long> cooldowns = Caffeine.newBuilder()
             .maximumSize(10_000)
-            .expireAfterWrite(Duration.ofMinutes(10))
+            .expireAfterWrite(Duration.ofHours(24))
             .build();
 
     public MilkListener(LoveTweaks plugin) {
@@ -112,6 +112,8 @@ public class MilkListener implements Listener {
      * Возвращает оставшееся время кулдауна в секундах (0.0 если кулдауна нет).
      */
     public double getRemainingCooldown(Player player) {
+        // /lea bypass lifts the cooldown only; the potion's effect itself is unchanged.
+        if (me.lovelace.loveTweaks.utils.Bypass.active(player)) return 0.0;
         Long expireTime = cooldowns.getIfPresent(player.getUniqueId());
         if (expireTime == null) return 0.0;
         long now = System.currentTimeMillis();

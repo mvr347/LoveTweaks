@@ -297,6 +297,12 @@ public class TeleportScrollManager {
         final UUID targetUuid = target.getUniqueId();
         final String initiatorName = initiator.getName();
 
+        // Bypass lifts the wait; the final checks in performTeleport (combat, invisibility, dimension) still run.
+        if (me.lovelace.loveTweaks.utils.Bypass.active(initiator)) {
+            performTeleport(initiator, target, session, initiatorUuid);
+            return;
+        }
+
         // 1. Уведомление инициатора
         Component initMsg = msg("countdown-initiator", "<seconds>", String.valueOf(COUNTDOWN_SECONDS));
         Notify.event(initiator, initMsg);
@@ -402,7 +408,11 @@ public class TeleportScrollManager {
         } catch (Throwable ignored) {}
 
         // Телепортируем на главном потоке (мы уже на нём, т.к. runTaskLater)
-        initiator.teleport(toLoc);
+        if (!initiator.teleport(toLoc)) {
+            // Cancelled by another plugin: keep the scroll and tell the player instead of reporting a success.
+            Notify.event(initiator, msg("cancelled-initiator", "<reason>", "(перемещение отклонено)"));
+            return;
+        }
 
         // Визуальный и звуковой эффект на месте прибытия
         spawnTeleportBurst(toLoc);

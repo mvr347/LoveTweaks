@@ -112,12 +112,10 @@ public class TeleportScroll {
                     return true;
                 }
                 // Запасная проверка по названию предмета из конфигурации
-                if (meta.hasDisplayName()) {
-                    String expectedName = GuiItemUtil.stripColor(cfg.itemName());
-                    String actualName = GuiItemUtil.stripColor(net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(meta.displayName()));
-                    if (!expectedName.isEmpty() && expectedName.equalsIgnoreCase(actualName)) {
-                        return true;
-                    }
+                // Text fallback: name AND lore must match, a bare anvil rename of a plain item is not a scroll.
+                if (meta.hasDisplayName() && me.lovelace.loveTweaks.utils.ItemIdentity.sameText(
+                        meta.displayName(), meta.lore(), cfg.itemName(), cfg.itemLore())) {
+                    return true;
                 }
             }
         }
