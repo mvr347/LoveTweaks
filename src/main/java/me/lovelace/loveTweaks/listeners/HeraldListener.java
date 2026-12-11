@@ -226,6 +226,10 @@ public class HeraldListener implements Listener {
         if (message == null || message.isEmpty()) {
             return;
         }
+        if (me.lovelace.loveTweaks.utils.Bypass.active(player)) {
+            applyPurchase(player, holder.slotIndex(), holder.durationMinutes(), message, heraldGui);
+            return;
+        }
         long cost = manager.computeCost(holder.durationMinutes(), message.length());
         var economy = dev.lovelace.lovecore.api.LoveCore.service(dev.lovelace.lovecore.api.economy.LoveEconomy.class);
         if (economy.isEmpty()) {

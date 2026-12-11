@@ -67,8 +67,10 @@ public final class RepairService {
         CoinDrops drops = new CoinDrops(player, money.get());
         plugin.getServer().getPluginManager().registerEvents(drops, plugin);
         try {
-            if (!money.get().charge(player, quote.price())) return Payment.NO_MONEY;
-            commit(id, new RepairOrder(order.items(), true, finish, quote.price()));
+            // /lea bypass lifts the price only (the repair time and the item checks stay); a free order records price 0.
+            long price = me.lovelace.loveTweaks.utils.Bypass.active(player) ? 0 : quote.price();
+            if (price > 0 && !money.get().charge(player, price)) return Payment.NO_MONEY;
+            commit(id, new RepairOrder(order.items(), true, finish, price));
         } catch (Exception failure) {
             player.getInventory().setStorageContents(before);
             drops.items.forEach(Item::remove);

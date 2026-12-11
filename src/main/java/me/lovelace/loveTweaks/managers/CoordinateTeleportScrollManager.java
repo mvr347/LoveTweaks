@@ -2,6 +2,7 @@ package me.lovelace.loveTweaks.managers;
 
 import me.lovelace.loveTweaks.LoveTweaks;
 import me.lovelace.loveTweaks.items.CoordinateTeleportScroll;
+import me.lovelace.loveTweaks.utils.Bypass;
 import me.lovelace.loveTweaks.utils.CombatUtil;
 import me.lovelace.loveTweaks.utils.GuiItemUtil;
 import me.lovelace.loveTweaks.utils.Notify;
@@ -104,7 +105,7 @@ public class CoordinateTeleportScrollManager {
             return;
         }
 
-        long remainingCooldown = remainingCooldownSeconds(player.getUniqueId(), config.getCooldownSeconds());
+        long remainingCooldown = Bypass.active(player) ? 0 : remainingCooldownSeconds(player.getUniqueId(), config.getCooldownSeconds());
         if (remainingCooldown > 0) {
             Component c = msg("on-cooldown", "<seconds>", String.valueOf(remainingCooldown));
             Notify.event(player, c);
@@ -153,23 +154,67 @@ public class CoordinateTeleportScrollManager {
             return true;
         }
 
+        if (session.resolving) {
+            return true; // a chunk is loading for the previous message; swallow extra input
+        }
+        resolveInput(player, session, input, false);
+        return true;
+    }
+
+    /** Parses the input and, when the destination chunk is not loaded, loads it asynchronously instead of generating it on the tick. */
+    private void resolveInput(Player player, CoordTeleportSession session, String input, boolean chunkReady) {
         CoordinateTeleportScrollConfig config = cfg();
-        Location targetLocation = parseCoordinates(player, input, config);
+        Location targetLocation;
+        try {
+            targetLocation = parseCoordinates(player, input, config, chunkReady);
+        } catch (ChunkNotLoaded wait) {
+            session.resolving = true;
+            wait.world.getChunkAtAsync(wait.chunkX, wait.chunkZ, true).whenComplete((chunk, error) ->
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        session.resolving = false;
+                        Player online = Bukkit.getPlayer(player.getUniqueId());
+                        if (online == null || sessions.get(player.getUniqueId()) != session) return;
+                        if (error != null || chunk == null) {
+                            sessions.remove(player.getUniqueId());
+                            Notify.event(online, msg("destination-blocked"));
+                            return;
+                        }
+                        resolveInput(online, session, input, true);
+                    }));
+            return;
+        }
+        Player live = Bukkit.getPlayer(player.getUniqueId());
+        if (live == null) {
+            sessions.remove(player.getUniqueId());
+            return;
+        }
         if (targetLocation == null) {
             sessions.remove(player.getUniqueId());
-            return true;
+            return;
         }
 
         session.beginCountdown(targetLocation, player.getLocation());
 
-        if (config.getCastTimeSeconds() <= 0) {
+        if (config.getCastTimeSeconds() <= 0 || Bypass.active(player)) {
             performTeleport(player, session);
-            return true;
+            return;
         }
 
         me.lovelace.loveTweaks.utils.ScrollCancelButton.send(player);
         scheduleCountdownStep(player.getUniqueId(), session, config.getCastTimeSeconds());
-        return true;
+    }
+
+    /** Internal signal: the destination chunk must be loaded before the surface can be read. */
+    private static final class ChunkNotLoaded extends RuntimeException {
+        final World world;
+        final int chunkX, chunkZ;
+
+        ChunkNotLoaded(World world, int chunkX, int chunkZ) {
+            super(null, null, false, false);
+            this.world = world;
+            this.chunkX = chunkX;
+            this.chunkZ = chunkZ;
+        }
     }
 
     /** Player pressed the chat cancel button. */
@@ -211,13 +256,21 @@ public class CoordinateTeleportScrollManager {
     // Внутренняя логика
     // ─────────────────────────────────────────────────────────────────────────
 
-    private Location parseCoordinates(Player player, String input, CoordinateTeleportScrollConfig config) {
+    private Location parseCoordinates(Player player, String input, CoordinateTeleportScrollConfig config, boolean chunkReady) {
         List<Double> numbers = new ArrayList<>();
         Matcher matcher = NUMBER_PATTERN.matcher(input);
         while (matcher.find()) {
             try {
                 numbers.add(Double.parseDouble(matcher.group()));
             } catch (NumberFormatException ignored) {}
+        }
+
+        // NaN/Infinity cannot come out of the digit pattern, but a huge literal parses to Infinity; reject before any cast.
+        for (double n : numbers) {
+            if (!Double.isFinite(n) || Math.abs(n) > 3.0E7) {
+                Notify.event(player, msg("destination-blocked"));
+                return null;
+            }
         }
 
         if (numbers.size() != 2 && numbers.size() != 3) {
@@ -234,7 +287,7 @@ public class CoordinateTeleportScrollManager {
             }
         }
 
-        if (targetWorld == null || (!config.getAllowedWorlds().isEmpty() && !config.getAllowedWorlds().contains(targetWorld.getName()))) {
+        if (targetWorld == null || !isWorldAllowed(targetWorld, config)) {
             Notify.event(player, msg("world-not-allowed"));
             return null;
         }
@@ -263,6 +316,10 @@ public class CoordinateTeleportScrollManager {
                 Notify.event(player, msg("destination-blocked"));
                 return null;
             }
+        }
+
+        if (!chunkReady && !targetWorld.isChunkLoaded(blockX >> 4, blockZ >> 4)) {
+            throw new ChunkNotLoaded(targetWorld, blockX >> 4, blockZ >> 4);
         }
 
         // Находим верхний блок поверхности мира (WORLD_SURFACE)
@@ -435,8 +492,12 @@ public class CoordinateTeleportScrollManager {
             fromLoc.getWorld().playSound(fromLoc, org.bukkit.Sound.ENTITY_ENDERMAN_TELEPORT, 1.0f, 1.0f);
         } catch (Throwable ignored) {}
 
+        // The scroll is spent and the cooldown starts only when the teleport really happened: another plugin may cancel it.
+        if (!player.teleport(dest)) {
+            Notify.event(player, msg("destination-blocked"));
+            return;
+        }
         removeScrollFromHand(player);
-        player.teleport(dest);
         markUsed(uuid);
 
         spawnTeleportBurst(dest);
@@ -560,6 +621,7 @@ public class CoordinateTeleportScrollManager {
         private Location destination;
         private Location lastLocation;
         private boolean waitingForInput = true;
+        volatile boolean resolving;
 
         private BukkitTask chatTimeoutTask;
         private BukkitTask countdownTask;
