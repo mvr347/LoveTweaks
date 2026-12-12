@@ -37,6 +37,21 @@ final class CraftsmanHub implements Listener {
     private record Section(String material, String nameKey, String loreKey, Consumer<Player> action) {
     }
 
+    // Defaults for the brewing section: a config.yml saved before 2026-12-12 has no such keys (and no Bukkit default fills a missing nested block).
+    private static final String BREW_NAME = "&6Бочки и аппараты &8| &eПивоварение";
+    private static final List<String> BREW_LORE = List.of("&8Пивоварение", "", "&7Купить бочку для выдержки", "&7или варочный аппарат",
+            "&8&m─────────────────────", "&aЛКМ &8— &7открыть");
+
+    private String nameOf(Player p, Section s) {
+        String v = gui.text(s.nameKey());
+        return v.equals(s.nameKey()) && s.nameKey().equals("hub-brewing") ? BREW_NAME : v;
+    }
+
+    private List<String> loreOf(Section s) {
+        List<String> v = gui.lore(s.loreKey());
+        return v.isEmpty() && s.loreKey().equals("hub-brewing-lore") ? BREW_LORE : v;
+    }
+
     static final class Menu implements InventoryHolder {
         private Inventory inventory;
         private final List<Section> sections;
@@ -66,8 +81,12 @@ final class CraftsmanHub implements Listener {
 
     private boolean pluginOn(String key) {
         String name = plugin.getConfig().getString("blacksmith.hub." + key + ".plugin", "");
-        return !name.isBlank() && Bukkit.getPluginManager().isPluginEnabled(name)
-                && !plugin.getConfig().getString("blacksmith.hub." + key + ".command", "").isBlank();
+        String command = plugin.getConfig().getString("blacksmith.hub." + key + ".command", "");
+        if (key.equals("brewing")) { // see BREW_NAME: old configs lack the block, the defaults live in code
+            if (name.isBlank()) name = "LoveBrewing";
+            if (command.isBlank()) command = "brewequipment";
+        }
+        return !name.isBlank() && Bukkit.getPluginManager().isPluginEnabled(name) && !command.isBlank();
     }
 
     /** Sections in order; repair always, the others only when their plugin is on the server. */
@@ -75,6 +94,7 @@ final class CraftsmanHub implements Listener {
         List<Section> out = new ArrayList<>();
         out.add(new Section(GuiHeads.SETTINGS, "hub-repair", "hub-repair-lore", p -> smith.open(p, true)));
         if (pluginOn("anchors")) out.add(new Section(GuiHeads.MOVE_ANCHOR, "hub-anchors", "hub-anchors-lore", p -> run(p, "anchors")));
+        if (pluginOn("brewing")) out.add(new Section(GuiHeads.SETTINGS, "hub-brewing", "hub-brewing-lore", p -> run(p, "brewing")));
         if (pluginOn("banner")) out.add(new Section(GuiHeads.MEMBERS, "hub-banner", "hub-banner-lore", p -> run(p, "banner")));
         return out;
     }
@@ -91,6 +111,8 @@ final class CraftsmanHub implements Listener {
             case 2 -> new int[]{12, 14};
             case 3 -> new int[]{11, 13, 15};
             case 4 -> new int[]{10, 12, 14, 16};
+            case 5 -> new int[]{11, 12, 13, 14, 15};
+            case 6 -> new int[]{10, 11, 12, 14, 15, 16};
             default -> new int[]{10, 11, 12, 13, 14, 15, 16};
         };
     }
@@ -107,7 +129,7 @@ final class CraftsmanHub implements Listener {
         menu.inventory.setItem(0, GuiItemUtil.buildItem(player, GuiHeads.NPC, gui.text("hub-npc"), gui.lore("hub-npc-lore")));
         for (int i = 0; i < slots.length && i < sections.size(); i++) {
             Section s = sections.get(i);
-            menu.inventory.setItem(slots[i], GuiItemUtil.buildItem(player, s.material(), gui.text(s.nameKey()), gui.lore(s.loreKey())));
+            menu.inventory.setItem(slots[i], GuiItemUtil.buildItem(player, s.material(), nameOf(player, s), loreOf(s)));
         }
         menu.inventory.setItem(CLOSE, GuiItemUtil.buildItem(player, GuiHeads.BARRIER, gui.text("close"), List.of()));
         player.openInventory(menu.inventory);
@@ -120,6 +142,7 @@ final class CraftsmanHub implements Listener {
     /** Runs the other plugin's command for the player, with the hub's short permission window set. */
     private void run(Player player, String key) {
         String command = plugin.getConfig().getString("blacksmith.hub." + key + ".command", "");
+        if (command.isBlank() && key.equals("brewing")) command = "brewequipment";
         if (command.isBlank()) return;
         long until = System.currentTimeMillis() + 5_000L;
         player.setMetadata(HUB_KEY, new FixedMetadataValue(plugin, until));
