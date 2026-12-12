@@ -42,6 +42,49 @@ final class CraftsmanHub implements Listener {
     private static final List<String> BREW_LORE = List.of("&8Пивоварение", "", "&7Купить бочку для выдержки", "&7или варочный аппарат",
             "&8&m─────────────────────", "&aЛКМ &8— &7открыть");
 
+    /**
+     * Why the banner desk of LoveClans would refuse the player (code of {@code LoveClansAPI#bannerDeskBlock}), or null.
+     * Reflection, no shared classes; any failure means "do not block": the desk itself still has the last word.
+     */
+    private String bannerBlock(Player player) {
+        try {
+            var clans = Bukkit.getPluginManager().getPlugin(plugin.getConfig().getString("blacksmith.hub.banner.plugin", "LoveClans"));
+            if (clans == null || !clans.isEnabled()) return null;
+            Class<?> api = Class.forName("me.lovelace.loveclans.api.LoveClansAPI", true, clans.getClass().getClassLoader());
+            Object instance = api.getMethod("getInstance").invoke(null);
+            return (String) api.getMethod("bannerDeskBlock", Player.class).invoke(instance, player);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
+    /** gui_gen 10.4: grey name "Name | Недоступно", then the divider, the status, the reason and the blocked click. */
+    private String blockedName(Player p, Section s) {
+        String plain = nameOf(p, s).replaceAll("(?i)&[0-9a-fk-or]", "");
+        int bar = plain.indexOf('|');
+        return "&7" + (bar < 0 ? plain : plain.substring(0, bar)).strip() + " &8| &cНедоступно";
+    }
+
+    private List<String> blockedLore(Section s, String block) {
+        List<String> out = new ArrayList<>();
+        for (String line : loreOf(s)) {
+            if (line.contains("─") || line.contains("ЛКМ")) continue; // the working lore minus its click line
+            out.add(line);
+        }
+        out.add("&8&m─────────────────────");
+        out.add("&c✕ Действие недоступно");
+        out.add("&cПричина: &7" + BANNER_REASONS.getOrDefault(block, BANNER_REASONS.get("unavailable")));
+        out.add("&8ЛКМ — открыть (заблокировано)");
+        return out;
+    }
+
+    private static final java.util.Map<String, String> BANNER_REASONS = java.util.Map.of(
+            "already-in-clan", "Вы уже состоите в клане",
+            "has-banner", "Знамя клана уже у вас",
+            "no-economy", "Экономика недоступна",
+            "no-funds", "Не хватает монет",
+            "unavailable", "Раздел недоступен");
+
     private String nameOf(Player p, Section s) {
         String v = gui.text(s.nameKey());
         return v.equals(s.nameKey()) && s.nameKey().equals("hub-brewing") ? BREW_NAME : v;
@@ -56,6 +99,7 @@ final class CraftsmanHub implements Listener {
         private Inventory inventory;
         private final List<Section> sections;
         private final int[] slots;
+        private final java.util.Set<Integer> blocked = new java.util.HashSet<>();
 
         Menu(List<Section> sections, int[] slots) {
             this.sections = sections;
@@ -129,6 +173,12 @@ final class CraftsmanHub implements Listener {
         menu.inventory.setItem(0, GuiItemUtil.buildItem(player, GuiHeads.NPC, gui.text("hub-npc"), gui.lore("hub-npc-lore")));
         for (int i = 0; i < slots.length && i < sections.size(); i++) {
             Section s = sections.get(i);
+            String block = s.nameKey().equals("hub-banner") ? bannerBlock(player) : null;
+            if (block != null) {
+                menu.blocked.add(slots[i]);
+                menu.inventory.setItem(slots[i], GuiItemUtil.buildItem(player, "GRAY_DYE", blockedName(player, s), blockedLore(s, block)));
+                continue;
+            }
             menu.inventory.setItem(slots[i], GuiItemUtil.buildItem(player, s.material(), nameOf(player, s), loreOf(s)));
         }
         menu.inventory.setItem(CLOSE, GuiItemUtil.buildItem(player, GuiHeads.BARRIER, gui.text("close"), List.of()));
@@ -167,6 +217,14 @@ final class CraftsmanHub implements Listener {
         }
         for (int i = 0; i < menu.slots.length && i < menu.sections.size(); i++) {
             if (menu.slots[i] == slot && event.getClick() == org.bukkit.event.inventory.ClickType.LEFT) {
+                if (menu.blocked.contains(slot)) {
+                    // gui_gen 10.4: a refused click makes the bass sound and says why in one short line
+                    player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
+                    String code = bannerBlock(player);
+                    if (code != null) player.sendMessage(GuiItemUtil.colorize(player,
+                            "&cЗнамя недоступно: &7" + BANNER_REASONS.getOrDefault(code, BANNER_REASONS.get("unavailable"))));
+                    return;
+                }
                 menu.sections.get(i).action().accept(player);
                 return;
             }
