@@ -114,7 +114,7 @@ public class CurrencyFormatter {
         if (totalAmount <= 0) {
             Coin lowest = coins.isEmpty() ? null : coins.get(coins.size() - 1);
             if (lowest != null) {
-                return pluralize(0, lowest.one(), lowest.few(), lowest.many());
+                return glyphAndNumber(0, lowest.many());
             }
             return "0 монет";
         }
@@ -126,7 +126,7 @@ public class CurrencyFormatter {
                 continue;
             long count = remaining / coin.value();
             if (count > 0) {
-                parts.add(pluralize(count, coin.one(), coin.few(), coin.many()));
+                parts.add(glyphAndNumber(count, coin.many()));
                 remaining %= coin.value();
             }
         }
@@ -135,6 +135,17 @@ public class CurrencyFormatter {
             return String.valueOf(totalAmount);
         }
         return String.join(separator, parts);
+    }
+
+    /**
+     * 2026-12-12 (owner): next to a coin glyph only the number, no coin name. The pattern is cut right after {@code <amount>} and the
+     * number is white (gui_gen 10.1/10.5); a pattern without a placeholder is returned as it is.
+     */
+    static String glyphAndNumber(long count, String pattern) {
+        int at = pattern.indexOf("<amount>");
+        if (at < 0) return pattern;
+        String head = pattern.substring(0, at).replaceAll("&[0-9a-fA-F]\\s*$", "");
+        return head.isBlank() ? "&f" + count : head.trim() + " &f" + count;
     }
 
     public static String pluralize(long amount, String one, String few, String many) {
