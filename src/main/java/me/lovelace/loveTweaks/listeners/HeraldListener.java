@@ -79,6 +79,12 @@ public class HeraldListener implements Listener {
             return;
         }
 
+        if (slot == HeraldGUI.SLOT_TOP && org.bukkit.Bukkit.getPluginManager().isPluginEnabled("LoveLeaderboards")) {
+            player.closeInventory();
+            player.performCommand("leaderboard");
+            return;
+        }
+
         for (int i = 0; i < HeraldGUI.SLOT_POSITIONS.length; i++) {
             if (HeraldGUI.SLOT_POSITIONS[i] != slot || i >= manager.slotCount()) {
                 continue;

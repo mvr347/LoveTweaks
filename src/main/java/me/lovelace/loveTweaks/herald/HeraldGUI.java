@@ -23,6 +23,8 @@ public final class HeraldGUI {
     public static final int SLOT_INFO = 0;
     public static final int[] SLOT_POSITIONS = {12, 13, 14};
     public static final int SLOT_CLOSE = 26;
+    /** Header control button (gui_gen RULE 4: a single control sits in slot 4): opens LoveLeaderboards. */
+    public static final int SLOT_TOP = 4;
 
     private HeraldGUI() {}
 
@@ -40,6 +42,12 @@ public final class HeraldGUI {
         inv.setItem(SLOT_INFO, buildInfoItem(player, plugin, heraldGui));
         for (int slot = 1; slot <= 8; slot++) {
             inv.setItem(slot, filler);
+        }
+
+        if (Bukkit.getPluginManager().isPluginEnabled("LoveLeaderboards")) {
+            inv.setItem(SLOT_TOP, GuiItemUtil.buildItem(player, "BOOK", "&6Рейтинги &8| &eТоп игроков",
+                    List.of("&8Глашатай", "", "&7Узнать, кто лучший на сервере:", "&7охотники, кланы, богачи",
+                            "&8&m─────────────────────", "&aЛКМ &8— &7открыть")));
         }
 
         // Рабочая зона: слоты 9-17 (боковые стенки и незанятые слоты — пусто/null, стекло запрещено)

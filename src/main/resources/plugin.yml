@@ -3,7 +3,7 @@ version: '${project.version}'
 main: me.lovelace.loveTweaks.LoveTweaks
 api-version: '26.3'
 depend: [LoveCore, LoveEssential]
-softdepend: [PlaceholderAPI, ItemsAdder, LoveChatFilter]
+softdepend: [PlaceholderAPI, ItemsAdder, LoveChatFilter, LoveLeaderboards]
 
 commands:
   craftsmanhub:
