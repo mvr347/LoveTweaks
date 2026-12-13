@@ -85,11 +85,19 @@ public class PurificationPotionConfig {
             this.recipeEnabled = recipeSection.getBoolean("enabled", true);
             if (recipeSection.isList("ingredients")) {
                 this.recipeIngredients = recipeSection.getStringList("ingredients");
+                // 2026-12-13: the owner changed the recipe. A live config.yml still holds the old default list (Bukkit fills only
+                // absent keys), so exactly that list is replaced; an edited list stays.
+                if (recipeIngredients.equals(List.of("GHAST_TEAR", "FERMENTED_SPIDER_EYE", "NETHER_WART")))
+                    this.recipeIngredients = new ArrayList<>(NEW_RECIPE);
             }
         } else {
             this.recipeEnabled = section.getBoolean("recipe-enabled", true);
         }
     }
+
+    private static final List<String> NEW_RECIPE = List.of(
+            "MOSS_BLOCK", "MOSS_BLOCK", "MOSS_BLOCK", "WATER_BUCKET", "GOLDEN_DANDELION", "GOLDEN_APPLE",
+            "EMERALD", "EMERALD", "EMERALD");
 
     private void rebuildIgnoredCache() {
         normalizedIgnoredEffects.clear();
