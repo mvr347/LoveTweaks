@@ -122,12 +122,14 @@ public final class LoveTweaks extends JavaPlugin {
         // Listeners
         enderChestListener = new EnderChestListener(this);
         getServer().getPluginManager().registerEvents(enderChestListener, this);
-        getServer().getPluginManager().registerEvents(new EnchantmentListener(this), this);
+        EnchantmentListener enchantmentListener = new EnchantmentListener(this);
+        getServer().getPluginManager().registerEvents(enchantmentListener, this);
         getServer().getPluginManager().registerEvents(new HungerListener(this), this);
         milkListener = new MilkListener(this);
         getServer().getPluginManager().registerEvents(milkListener, this);
         brewingListener = new BrewingListener(this);
         getServer().getPluginManager().registerEvents(brewingListener, this);
+        getServer().getPluginManager().registerEvents(new me.lovelace.loveTweaks.listeners.LootFallbackListener(this, brewingListener, enchantmentListener), this);
         getServer().getPluginManager().registerEvents(new ItemDropLossListener(this), this);
         getServer().getPluginManager().registerEvents(new AutoRespawnListener(this), this);
         getServer().getPluginManager().registerEvents(new TeleportScrollListener(this, teleportScrollManager), this);
