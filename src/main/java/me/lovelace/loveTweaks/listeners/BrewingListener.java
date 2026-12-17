@@ -414,12 +414,20 @@ public class BrewingListener implements Listener {
      */
     @EventHandler(priority = EventPriority.LOWEST)
     public void onLootGenerate(LootGenerateEvent event) {
-        if (plugin.getLoveTweaksConfig().isDisableBrewingStandWorld()) {
-            event.getLoot().removeIf(item -> item != null && item.getType() == Material.BREWING_STAND && !isLoveBrewItem(item));
+        event.getLoot().removeIf(this::isLootRemoved);
+    }
+
+    /**
+     * True for a looted item the world must not hand out: a vanilla brewing stand or a vanilla potion, when the matching
+     * switch is on. Shared by the loot event and by {@code LootFallbackListener} (cores that never fire the event).
+     */
+    public boolean isLootRemoved(ItemStack item) {
+        if (item == null) return false;
+        if (plugin.getLoveTweaksConfig().isDisableBrewingStandWorld()
+                && item.getType() == Material.BREWING_STAND && !isLoveBrewItem(item)) {
+            return true;
         }
-        if (plugin.getLoveTweaksConfig().isDisablePotionNaturalDrops()) {
-            event.getLoot().removeIf(BrewingListener::isVanillaPotion);
-        }
+        return plugin.getLoveTweaksConfig().isDisablePotionNaturalDrops() && isVanillaPotion(item);
     }
 
     /**

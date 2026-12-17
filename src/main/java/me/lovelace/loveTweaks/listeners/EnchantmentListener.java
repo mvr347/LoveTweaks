@@ -16,7 +16,6 @@ import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.Map;
 
 public class EnchantmentListener implements Listener {
@@ -68,47 +67,45 @@ public class EnchantmentListener implements Listener {
 
     @EventHandler
     public void onLootGenerate(LootGenerateEvent event) {
-        if (plugin.getLoveTweaksConfig().isDisableAllEnchantments()) {
-            for (ItemStack item : event.getLoot()) {
-                if (item != null && item.hasItemMeta()) {
-                    ItemMeta meta = item.getItemMeta();
-                    if (meta != null && meta.hasEnchants()) {
-                        for (Enchantment enchantment : new HashSet<>(meta.getEnchants().keySet())) {
-                            meta.removeEnchant(enchantment);
-                        }
-                        item.setItemMeta(meta);
-                    }
-                    if (meta instanceof EnchantmentStorageMeta esMeta) {
-                        for (Enchantment enchantment : new HashSet<>(esMeta.getStoredEnchants().keySet())) {
-                            esMeta.removeStoredEnchant(enchantment);
-                        }
-                        item.setItemMeta(esMeta);
-                    }
+        for (ItemStack item : event.getLoot()) {
+            stripLootEnchants(item);
+        }
+    }
+
+    /**
+     * Removes the enchantments the server forbids from a looted item (all of them, or only Mending), on the item and in
+     * a book's stored enchantments. Shared by the loot event and by {@code LootFallbackListener}. True when it changed the item.
+     */
+    public boolean stripLootEnchants(ItemStack item) {
+        if (item == null) return false;
+        boolean all = plugin.getLoveTweaksConfig().isDisableAllEnchantments();
+        if (!all && !plugin.getLoveTweaksConfig().isDisableMending()) return false;
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return false;
+        boolean changed = false;
+        if (all) {
+            for (Enchantment enchantment : new HashSet<>(meta.getEnchants().keySet())) {
+                meta.removeEnchant(enchantment);
+                changed = true;
+            }
+            if (meta instanceof EnchantmentStorageMeta esMeta) {
+                for (Enchantment enchantment : new HashSet<>(esMeta.getStoredEnchants().keySet())) {
+                    esMeta.removeStoredEnchant(enchantment);
+                    changed = true;
                 }
             }
-            return;
-        }
-        if (plugin.getLoveTweaksConfig().isDisableMending()) {
-            Iterator<ItemStack> iterator = event.getLoot().iterator();
-            while (iterator.hasNext()) {
-                ItemStack item = iterator.next();
-                if (item != null) {
-                    ItemMeta meta = item.getItemMeta();
-                    if (meta != null) {
-                        if (meta.hasEnchant(Enchantment.MENDING)) {
-                            meta.removeEnchant(Enchantment.MENDING);
-                            item.setItemMeta(meta);
-                        }
-                        if (meta instanceof EnchantmentStorageMeta esMeta) {
-                            if (esMeta.hasStoredEnchant(Enchantment.MENDING)) {
-                                esMeta.removeStoredEnchant(Enchantment.MENDING);
-                                item.setItemMeta(esMeta);
-                            }
-                        }
-                    }
-                }
+        } else {
+            if (meta.hasEnchant(Enchantment.MENDING)) {
+                meta.removeEnchant(Enchantment.MENDING);
+                changed = true;
+            }
+            if (meta instanceof EnchantmentStorageMeta esMeta && esMeta.hasStoredEnchant(Enchantment.MENDING)) {
+                esMeta.removeStoredEnchant(Enchantment.MENDING);
+                changed = true;
             }
         }
+        if (changed) item.setItemMeta(meta);
+        return changed;
     }
 
     @EventHandler
