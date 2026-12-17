@@ -8,6 +8,7 @@ import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRule;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.advancement.Advancement;
 import org.bukkit.advancement.AdvancementProgress;
@@ -19,6 +20,8 @@ import org.bukkit.event.player.PlayerAdvancementDoneEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.world.WorldLoadEvent;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
 
 import java.util.Iterator;
 
@@ -29,6 +32,9 @@ import java.util.Iterator;
  * 3. Ванильные команды жалоб, друзей и достижений.
  */
 public class VanillaProtectionListener implements Listener {
+
+    /** Per-player marker: the advancement wipe already ran once (bump the suffix to force a re-run). */
+    private static final NamespacedKey ADV_RESET_KEY = new NamespacedKey("lovetweaks", "adv_reset_v1");
 
     private final LoveTweaks plugin;
 
@@ -84,7 +90,9 @@ public class VanillaProtectionListener implements Listener {
     }
 
     /**
-     * Сбрасывает любые сохраненные достижения при входе игрока.
+     * Сбрасывает сохраненные достижения при входе игрока — не более одного раза на игрока.
+     * Пока достижения выключены, ничего нового не выдаётся, поэтому повторный полный проход
+     * по всем достижениям на главном потоке при каждом входе ничего не меняет. Метка хранится в PDC игрока.
      */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerJoin(PlayerJoinEvent event) {
@@ -93,6 +101,10 @@ public class VanillaProtectionListener implements Listener {
         }
 
         Player player = event.getPlayer();
+        if (isAdvancementResetDone(player)) {
+            return;
+        }
+
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (!player.isOnline()) {
                 return;
@@ -107,7 +119,31 @@ public class VanillaProtectionListener implements Listener {
                     }
                 }
             }
+            markAdvancementResetDone(player);
         });
+    }
+
+    /**
+     * Marker read. Any failure counts as "not done": the scan is idempotent, so a repeat is only a cost,
+     * while a false "done" would leave stale advancements for good.
+     */
+    private boolean isAdvancementResetDone(Player player) {
+        try {
+            PersistentDataContainer pdc = player.getPersistentDataContainer();
+            Byte value = pdc.get(ADV_RESET_KEY, PersistentDataType.BYTE);
+            return value != null && value == 1;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Marker write, only after the scan finished; a failure just means one more scan on the next join. */
+    private void markAdvancementResetDone(Player player) {
+        try {
+            player.getPersistentDataContainer().set(ADV_RESET_KEY, PersistentDataType.BYTE, (byte) 1);
+        } catch (Throwable t) {
+            plugin.getLogger().warning("Не удалось записать метку сброса достижений для " + player.getName() + ": " + t);
+        }
     }
 
     /**
