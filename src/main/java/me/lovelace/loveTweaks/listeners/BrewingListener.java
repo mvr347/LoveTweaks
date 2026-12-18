@@ -479,17 +479,18 @@ public class BrewingListener implements Listener {
      */
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onVillagerAcquireTrade(VillagerAcquireTradeEvent event) {
-        if (plugin.getLoveTweaksConfig().isDisableBrewingStandWorld()) {
-            if (event.getRecipe().getResult().getType() == Material.BREWING_STAND && !isLoveBrewItem(event.getRecipe().getResult())) {
-                event.setCancelled(true);
-                return;
-            }
+        if (isTradeRemoved(event.getRecipe())) event.setCancelled(true);
+    }
+
+    /** True when a villager trade offers a vanilla brewing stand or potion that the server forbids. */
+    public boolean isTradeRemoved(org.bukkit.inventory.MerchantRecipe recipe) {
+        ItemStack result = recipe == null ? null : recipe.getResult();
+        if (result == null) return false;
+        if (plugin.getLoveTweaksConfig().isDisableBrewingStandWorld()
+                && result.getType() == Material.BREWING_STAND && !isLoveBrewItem(result)) {
+            return true;
         }
-        if (plugin.getLoveTweaksConfig().isDisablePotionNaturalDrops()) {
-            if (isVanillaPotion(event.getRecipe().getResult())) {
-                event.setCancelled(true);
-            }
-        }
+        return plugin.getLoveTweaksConfig().isDisablePotionNaturalDrops() && isVanillaPotion(result);
     }
 
     // ─── 4. Отключение естественного появления и выпадения зелий ──────────────

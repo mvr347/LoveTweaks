@@ -147,39 +147,26 @@ public class EnchantmentListener implements Listener {
 
     @EventHandler
     public void onVillagerAcquireTrade(VillagerAcquireTradeEvent event) {
-        MerchantRecipe recipe = event.getRecipe();
-        ItemStack result = recipe.getResult();
+        if (isTradeRemoved(event.getRecipe())) event.setCancelled(true);
+    }
+
+    /** True when a villager trade offers an enchanted item or a book with enchantments the server forbids. */
+    public boolean isTradeRemoved(MerchantRecipe recipe) {
+        ItemStack result = recipe == null ? null : recipe.getResult();
+        if (result == null || !result.hasItemMeta()) return false;
+        ItemMeta meta = result.getItemMeta();
+        if (meta == null) return false;
 
         if (plugin.getLoveTweaksConfig().isDisableAllEnchantments()) {
-            if (result != null && result.hasItemMeta()) {
-                ItemMeta meta = result.getItemMeta();
-                if (meta != null && meta.hasEnchants()) {
-                    event.setCancelled(true); // Cancel the trade if it offers any enchanted item
-                    return;
-                }
-                if (meta instanceof EnchantmentStorageMeta esMeta && !esMeta.getStoredEnchants().isEmpty()) {
-                    event.setCancelled(true); // Cancel the trade if it offers an enchanted book
-                    return;
-                }
+            if (meta.hasEnchants()) return true; // an enchanted item
+            if (meta instanceof EnchantmentStorageMeta esMeta && !esMeta.getStoredEnchants().isEmpty()) {
+                return true; // an enchanted book
             }
         }
-
         if (plugin.getLoveTweaksConfig().isDisableMending()) {
-            if (result != null && result.hasItemMeta()) {
-                ItemMeta meta = result.getItemMeta();
-                if (meta != null) {
-                    if (meta.hasEnchant(Enchantment.MENDING)) {
-                        event.setCancelled(true); // Cancel the trade if it offers Mending
-                        return;
-                    }
-                    if (meta instanceof EnchantmentStorageMeta esMeta) {
-                        if (esMeta.hasStoredEnchant(Enchantment.MENDING)) {
-                            event.setCancelled(true); // Cancel the trade if it offers a Mending book
-                            return;
-                        }
-                    }
-                }
-            }
+            if (meta.hasEnchant(Enchantment.MENDING)) return true;
+            return meta instanceof EnchantmentStorageMeta esMeta && esMeta.hasStoredEnchant(Enchantment.MENDING);
         }
+        return false;
     }
 }

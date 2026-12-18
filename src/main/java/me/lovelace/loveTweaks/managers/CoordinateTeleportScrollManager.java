@@ -318,7 +318,7 @@ public class CoordinateTeleportScrollManager {
             }
         }
 
-        if (!chunkReady && !targetWorld.isChunkLoaded(blockX >> 4, blockZ >> 4)) {
+        if (!chunkReady && !chunkLoaded(targetWorld, blockX >> 4, blockZ >> 4)) {
             throw new ChunkNotLoaded(targetWorld, blockX >> 4, blockZ >> 4);
         }
 
@@ -655,6 +655,18 @@ public class CoordinateTeleportScrollManager {
             if (countdownTask != null && !countdownTask.isCancelled()) {
                 countdownTask.cancel();
             }
+        }
+    }
+
+    /**
+     * World#isChunkLoaded that treats a core refusing the question as "not loaded": Soulshale throws
+     * IllegalStateException("Chunk state: not loaded or not found") for a chunk it does not hold.
+     */
+    private static boolean chunkLoaded(org.bukkit.World w, int cx, int cz) {
+        try {
+            return w.isChunkLoaded(cx, cz);
+        } catch (IllegalStateException e) {
+            return false;
         }
     }
 }

@@ -120,4 +120,32 @@ public final class LootFallbackListener implements Listener {
         Location l = block.getLocation();
         return block.getWorld().getUID() + ":" + l.getBlockX() + ":" + l.getBlockY() + ":" + l.getBlockZ();
     }
+
+    /**
+     * Villager trades without {@code VillagerAcquireTradeEvent} (Soulshale): offers the server forbids are removed
+     * when a player starts trading, before the window shows them. Removing an offer is idempotent, so on Paper (where
+     * the event already cancelled them) this finds nothing.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onTradeInteract(PlayerInteractEntityEvent event) {
+        if (event.getRightClicked() instanceof org.bukkit.entity.AbstractVillager villager) stripTrades(villager);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onTradeOpen(InventoryOpenEvent event) {
+        if (event.getInventory() instanceof org.bukkit.inventory.MerchantInventory merchant
+                && merchant.getMerchant() instanceof org.bukkit.entity.AbstractVillager villager) {
+            stripTrades(villager);
+        }
+    }
+
+    private void stripTrades(org.bukkit.entity.AbstractVillager villager) {
+        if (!anyFilterOn()) return;
+        List<org.bukkit.inventory.MerchantRecipe> all = villager.getRecipes();
+        List<org.bukkit.inventory.MerchantRecipe> kept = new ArrayList<>(all.size());
+        for (org.bukkit.inventory.MerchantRecipe r : all) {
+            if (!brewing.isTradeRemoved(r) && !enchantments.isTradeRemoved(r)) kept.add(r);
+        }
+        if (kept.size() != all.size()) villager.setRecipes(kept);
+    }
 }
