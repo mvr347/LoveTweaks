@@ -117,4 +117,19 @@ public class CustomEnchantTest {
 
         assertNull(CustomEnchantType.fromId("unknown_enchant"));
     }
+
+    @Test
+    @DisplayName("Backstab: yaw 0 faces south (+z); an attacker north of the victim stands behind")
+    void backstabUsesTheHorizontalFacingOnly() {
+        // The victim faces +z (yaw 0); the attacker is at z = -3, so the vector attacker -> victim is (0, +3).
+        assertTrue(CustomEnchantListener.isBehind(0, 3, 0f));
+        // The attacker stands in front (z = +3): the vector is (0, -3).
+        assertFalse(CustomEnchantListener.isBehind(0, -3, 0f));
+        // Beside the victim is not behind.
+        assertFalse(CustomEnchantListener.isBehind(3, 0, 0f));
+        // Facing east (yaw -90 points to +x): behind is the west side.
+        assertTrue(CustomEnchantListener.isBehind(3, 0, -90f));
+        // Nobody stands exactly inside the victim.
+        assertFalse(CustomEnchantListener.isBehind(0, 0, 0f));
+    }
 }
