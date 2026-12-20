@@ -23,7 +23,6 @@ import org.bukkit.inventory.AnvilInventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.HashMap;
@@ -350,13 +349,24 @@ public class CustomEnchantListener implements Listener {
         lastBackstabTarget.remove(id);
     }
 
+    /**
+     * True when {@code attacker} stands behind {@code victim}. Only the horizontal plane counts: the victim's facing is taken from its
+     * yaw. Before 2026-12-20 the full 3D direction was used, so a victim looking down 60 degrees or more (mining, bridging, a steep
+     * slope) could never be backstabbed, and neither could one hit from higher or lower ground.
+     */
     public static boolean isBackstab(@NotNull Player attacker, @NotNull LivingEntity victim) {
-        Vector diff = victim.getLocation().toVector().subtract(attacker.getLocation().toVector());
-        if (diff.lengthSquared() < 1.0E-4) {
-            return false;
+        Location a = attacker.getLocation(), v = victim.getLocation();
+        return isBehind(v.getX() - a.getX(), v.getZ() - a.getZ(), v.getYaw());
+    }
+
+    /** Pure part of {@link #isBackstab}: (dx, dz) points from the attacker to the victim, {@code victimYaw} is the victim's yaw in degrees. */
+    public static boolean isBehind(double dx, double dz, float victimYaw) {
+        double length = Math.hypot(dx, dz);
+        if (length < 1.0E-2) {
+            return false; // standing in each other: no side to speak of
         }
-        Vector toVictim = diff.normalize();
-        Vector victimDirection = victim.getLocation().getDirection().normalize();
-        return toVictim.dot(victimDirection) > 0.5;
+        double yaw = Math.toRadians(victimYaw);
+        double facingX = -Math.sin(yaw), facingZ = Math.cos(yaw);
+        return (dx / length) * facingX + (dz / length) * facingZ > 0.5;
     }
 }
