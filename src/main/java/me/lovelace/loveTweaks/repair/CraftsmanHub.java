@@ -189,20 +189,32 @@ final class CraftsmanHub implements Listener {
         return plugin.getConfig().getString("blacksmith.text." + key, key);
     }
 
-    /** Runs the other plugin's command for the player, with the hub's short permission window set. */
+    /**
+     * Runs the other plugin's command for the player, with the hub's short permission window set.
+     * Runs one tick AFTER the click: closing this menu and opening the next one inside the same click event is refused on
+     * cores such as Soulshale, and the window must not be removed right after the call because such a core may queue the
+     * command (the timestamp itself already ends the window).
+     */
     private void run(Player player, String key) {
         String command = plugin.getConfig().getString("blacksmith.hub." + key + ".command", "");
         if (command.isBlank() && key.equals("brewing")) command = "brewequipment";
         if (command.isBlank()) return;
-        long until = System.currentTimeMillis() + 5_000L;
-        player.setMetadata(HUB_KEY, new FixedMetadataValue(plugin, until));
-        player.closeInventory();
-        try {
-            player.performCommand(command);
-        } finally {
-            // the command runs synchronously; the window only has to cover this call
-            player.removeMetadata(HUB_KEY, plugin);
-        }
+        String finalCommand = command;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!player.isOnline()) return;
+            player.setMetadata(HUB_KEY, new FixedMetadataValue(plugin, System.currentTimeMillis() + 5_000L));
+            player.closeInventory();
+            boolean ran = player.performCommand(finalCommand);
+            if (!ran) {
+                plugin.getLogger().warning("Craftsman hub: command '/" + finalCommand + "' for section '" + key + "' was not run");
+                player.sendMessage(GuiItemUtil.colorize(player, "&cРаздел сейчас недоступен."));
+            }
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                // Only an expired window is removed: a newer click may have set a fresh one meanwhile.
+                if (player.getMetadata(HUB_KEY).stream().noneMatch(v -> v.asLong() > System.currentTimeMillis()))
+                    player.removeMetadata(HUB_KEY, plugin);
+            }, 120L);
+        });
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -225,7 +237,9 @@ final class CraftsmanHub implements Listener {
                             "&cЗнамя недоступно: &7" + BANNER_REASONS.getOrDefault(code, BANNER_REASONS.get("unavailable"))));
                     return;
                 }
-                menu.sections.get(i).action().accept(player);
+                var action = menu.sections.get(i).action();
+                // One tick later: the repair menu and the other plugins' menus must not open inside this click event.
+                Bukkit.getScheduler().runTask(plugin, () -> { if (player.isOnline()) action.accept(player); });
                 return;
             }
         }
