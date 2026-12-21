@@ -77,7 +77,12 @@ public class CustomEnchantListener implements Listener {
         int socrushenie = manager.getLevel(weapon, CustomEnchantType.SOCRUSHENIE);
         if (socrushenie > 0) {
             double ignore = socrushenie == 1 ? 2.0 : 3.0;
-            event.setDamage(event.getDamage() + (ignore * 0.4));
+            AttributeInstance armor = victim.getAttribute(Attribute.ARMOR);
+            AttributeInstance toughness = victim.getAttribute(Attribute.ARMOR_TOUGHNESS);
+            event.setDamage(event.getDamage() * crushMultiplier(
+                    armor != null ? armor.getValue() : 0,
+                    toughness != null ? toughness.getValue() : 0,
+                    event.getDamage(), ignore));
         }
 
         // 3. Раскол (Shield strike weakness / slowness / freeze)
@@ -357,6 +362,24 @@ public class CustomEnchantListener implements Listener {
     public static boolean isBackstab(@NotNull Player attacker, @NotNull LivingEntity victim) {
         Location a = attacker.getLocation(), v = victim.getLocation();
         return isBehind(v.getX() - a.getX(), v.getZ() - a.getZ(), v.getYaw());
+    }
+
+    /** Share of damage that survives the armor, by the vanilla formula (1 - reduction). */
+    public static double armorTaken(double armor, double toughness, double damage) {
+        double defence = Math.min(20.0, Math.max(armor / 5.0, armor - damage / (2.0 + toughness / 4.0)));
+        return 1.0 - defence / 25.0;
+    }
+
+    /**
+     * How much the base damage must grow so that the target takes as much as if it wore {@code ignore} fewer armor points.
+     * One is returned when there is no armor to ignore.
+     */
+    public static double crushMultiplier(double armor, double toughness, double damage, double ignore) {
+        if (armor <= 0 || damage <= 0) {
+            return 1.0;
+        }
+        double reduced = Math.max(0.0, armor - ignore);
+        return armorTaken(reduced, toughness, damage) / armorTaken(armor, toughness, damage);
     }
 
     /** Pure part of {@link #isBackstab}: (dx, dz) points from the attacker to the victim, {@code victimYaw} is the victim's yaw in degrees. */
