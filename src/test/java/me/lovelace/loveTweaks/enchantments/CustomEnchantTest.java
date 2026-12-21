@@ -132,4 +132,18 @@ public class CustomEnchantTest {
         // Nobody stands exactly inside the victim.
         assertFalse(CustomEnchantListener.isBehind(0, 0, 0f));
     }
+
+    @Test
+    @DisplayName("Сокрушение: игнорирование брони растёт с бронёй и не действует на голого")
+    void crushIgnoresArmorForReal() {
+        assertEquals(1.0, CustomEnchantListener.crushMultiplier(0, 0, 6, 3), 1e-9);
+        // 20 брони (алмазный набор), удар 6: 3 игнорируемых очка дают заметно больше урона, чем плоские 0.4*3
+        double m = CustomEnchantListener.crushMultiplier(20, 2, 6, 3);
+        assertTrue(m > 1.1, "множитель " + m);
+        // больше игнорируем - больше урона
+        assertTrue(CustomEnchantListener.crushMultiplier(20, 2, 6, 3) > CustomEnchantListener.crushMultiplier(20, 2, 6, 2));
+        // итог совпадает с бронёй на очки меньше
+        double taken = CustomEnchantListener.armorTaken(17, 2, 6);
+        assertEquals(taken, CustomEnchantListener.armorTaken(20, 2, 6) * m, 1e-9);
+    }
 }
