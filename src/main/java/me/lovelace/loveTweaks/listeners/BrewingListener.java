@@ -402,8 +402,15 @@ public class BrewingListener implements Listener {
             return;
         }
 
-        for (BlockState state : event.getChunk().getTileEntities()) {
-            if ((state.getType() == Material.BREWING_STAND || state instanceof BrewingStand) && !isLoveBrewState(state)) {
+        // Только что сгенерированные чанки: старые чанки уже очищены ранее, повторный обход стоил до 259 мс.
+        if (!event.isNewChunk()) {
+            return;
+        }
+
+        // Без снимков состояний: сначала дешёвый фильтр по типу блока, снимок берём лишь у найденных стоек.
+        for (BlockState state : event.getChunk().getTileEntities(
+                block -> block.getType() == Material.BREWING_STAND, false)) {
+            if (state instanceof BrewingStand && !isLoveBrewState(state)) {
                 state.getBlock().setType(Material.AIR, false);
             }
         }
