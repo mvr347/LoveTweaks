@@ -7,10 +7,13 @@ import org.bukkit.block.BlockState;
 import org.bukkit.block.Chest;
 import org.bukkit.block.DoubleChest;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.Piglin;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -19,6 +22,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.loot.Lootable;
+import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -80,6 +84,40 @@ public final class LootFallbackListener implements Listener {
                 inventory.setItem(slot, item);
             }
         }
+    }
+
+    /**
+     * Piglin bartering without {@code PiglinBarterEvent} (Soulshale never fires it): the thrown potion still passes
+     * {@code ItemSpawnEvent}, where it is recognised by how the barter throws it. On Paper the barter event has already
+     * removed the potion, so this finds nothing.
+     */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onBarterThrow(ItemSpawnEvent event) {
+        if (!plugin.getLoveTweaksConfig().isDisablePotionNaturalDrops()) return;
+        Item item = event.getEntity();
+        if (item.getThrower() != null || !BrewingListener.isVanillaPotion(item.getItemStack())) return;
+        Location at = event.getLocation();
+        Vector velocity = item.getVelocity();
+        for (Entity near : at.getWorld().getNearbyEntities(at, 0.5, 2.0, 0.5)) {
+            if (near instanceof Piglin piglin && piglin.isAdult() && isBarterThrow(at, velocity, piglin.getLocation())) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+    }
+
+    /**
+     * Vanilla's {@code throwItem} of an adult piglin: the item starts in the piglin's own column, 0.3 below its eyes
+     * (about 1.49 above the feet), with a speed of exactly 0.3. A death drop, a dispenser or a broken block next to a
+     * piglin does not match all three.
+     */
+    static boolean isBarterThrow(Location item, Vector velocity, Location piglin) {
+        double dx = item.getX() - piglin.getX();
+        double dz = item.getZ() - piglin.getZ();
+        double height = item.getY() - piglin.getY();
+        return dx * dx + dz * dz <= 0.35 * 0.35
+                && height >= 1.2 && height <= 1.7
+                && Math.abs(velocity.length() - 0.3) <= 0.002;
     }
 
     @EventHandler
