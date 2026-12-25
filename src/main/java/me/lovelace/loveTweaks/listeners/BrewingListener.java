@@ -139,6 +139,14 @@ public class BrewingListener implements Listener {
             }
         }
 
+        String own = me.lovelace.loveTweaks.utils.OwnContent.itemId(item);
+        if (own != null) {
+            String lowerOwn = own.toLowerCase(java.util.Locale.ROOT);
+            if (lowerOwn.contains("lovebrew") || lowerOwn.startsWith("voidcore:") || lowerOwn.contains("brewing_stand") || lowerOwn.contains("barrel") || lowerOwn.contains("drink") || lowerOwn.contains("beer") || lowerOwn.contains("wine") || lowerOwn.contains("mead") || lowerOwn.contains("cider")) {
+                return true;
+            }
+        }
+
         // ItemsAdder custom stack check
         if (Bukkit.getPluginManager().isPluginEnabled("ItemsAdder")) {
             try {
