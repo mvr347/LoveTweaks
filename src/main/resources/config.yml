@@ -681,7 +681,7 @@ blacksmith:
     enabled: true
     anchors:
       plugin: LoveClaims
-      command: 'ac master'
+      command: 'claim master'
       # 2026-11-29: старый NPC «Мастер Якорей» (метка loveclaims:role) тоже открывает мастерскую, а не своё окно.
       # true: ремесленник один, как просил владелец; false: старый NPC работает сам по себе.
       legacy-npc: true
