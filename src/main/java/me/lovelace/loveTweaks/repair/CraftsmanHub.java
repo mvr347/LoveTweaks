@@ -199,7 +199,8 @@ final class CraftsmanHub implements Listener {
         String command = plugin.getConfig().getString("blacksmith.hub." + key + ".command", "");
         if (command.isBlank() && key.equals("brewing")) command = "brewequipment";
         if (command.isBlank()) return;
-        String finalCommand = command;
+        // 2026-12-25: LoveClaims renamed /ac to /claim; older config.yml files still name the old one.
+        String finalCommand = command.replaceFirst("^ac(?= |$)", "claim");
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (!player.isOnline()) return;
             player.setMetadata(HUB_KEY, new FixedMetadataValue(plugin, System.currentTimeMillis() + 5_000L));

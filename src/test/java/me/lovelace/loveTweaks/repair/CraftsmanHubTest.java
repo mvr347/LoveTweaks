@@ -32,7 +32,7 @@ class CraftsmanHubTest {
                 "hub-repair-lore", "hub-anchors", "hub-anchors-lore", "hub-banner", "hub-banner-lore", "close"}) {
             assertNotNull(config.getString("blacksmith.text." + key), key);
         }
-        assertEquals("ac master", config.getString("blacksmith.hub.anchors.command"));
+        assertEquals("claim master", config.getString("blacksmith.hub.anchors.command"));
         assertEquals("clan banner", config.getString("blacksmith.hub.banner.command"));
         assertTrue(config.getBoolean("blacksmith.hub.enabled"));
     }
