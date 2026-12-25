@@ -45,6 +45,7 @@ public final class ItemsAdderHook {
      */
     public static ItemStack createCustomItem(String namespacedId) {
         if (namespacedId == null || namespacedId.isBlank()) return null;
+        if (OwnContent.active()) return OwnContent.item(namespacedId);
         if (!isAvailable()) return null;
         try {
             Object customStack = getInstanceMethod.invoke(null, namespacedId);
@@ -62,6 +63,7 @@ public final class ItemsAdderHook {
      * Возвращает NamespacedID предмета ItemsAdder (например: "lovetweaks:teleport_scroll"), если предмет создан ItemsAdder.
      */
     public static String getNamespacedId(ItemStack item) {
+        if (OwnContent.active()) return OwnContent.itemId(item);
         if (item == null || !isAvailable()) return null;
         try {
             Object customStack = byItemStackMethod.invoke(null, item);
