@@ -4,6 +4,7 @@ import me.lovelace.loveTweaks.LoveTweaks;
 import me.lovelace.loveTweaks.utils.GuiItemUtil;
 import me.lovelace.loveTweaks.utils.Notify;
 import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
 import org.bukkit.Keyed;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -45,6 +46,7 @@ import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.potion.PotionType;
 
 import java.util.Iterator;
+import java.util.logging.Level;
 
 /**
  * Обработчик отключения ванильных варочных стоек и зельеварения:
@@ -59,6 +61,7 @@ import java.util.Iterator;
 public class BrewingListener implements Listener {
 
     private final LoveTweaks plugin;
+    private boolean unreadableChunkReported;
 
     public BrewingListener(LoveTweaks plugin) {
         this.plugin = plugin;
@@ -410,13 +413,35 @@ public class BrewingListener implements Listener {
             return;
         }
 
+        Chunk chunk = event.getChunk();
+        ChunkScanRetry.run(() -> removeStands(chunk), () -> isStillLoaded(chunk),
+                (delay, task) -> Bukkit.getScheduler().runTaskLater(plugin, task, delay),
+                this::warnUnreadableChunk);
+    }
+
+    private void removeStands(Chunk chunk) {
         // The block predicate runs BEFORE a state snapshot is built, so a chunk full of chests, signs and spawners
         // costs a type check each instead of a copied tile entity each (259 ms measured on chunk load).
-        for (BlockState state : event.getChunk().getTileEntities(b -> b.getType() == Material.BREWING_STAND, false)) {
+        for (BlockState state : chunk.getTileEntities(b -> b.getType() == Material.BREWING_STAND, false)) {
             if (!isLoveBrewState(state)) {
                 state.getBlock().setType(Material.AIR, false);
             }
         }
+    }
+
+    /** Soulshale throws instead of answering false for a chunk it does not hold. */
+    private static boolean isStillLoaded(Chunk chunk) {
+        try {
+            return chunk.getWorld().isChunkLoaded(chunk.getX(), chunk.getZ());
+        } catch (IllegalStateException e) {
+            return false;
+        }
+    }
+
+    private void warnUnreadableChunk(IllegalStateException e) {
+        if (unreadableChunkReported) return;
+        unreadableChunkReported = true;
+        plugin.getLogger().log(Level.WARNING, "Could not check a chunk for brewing stands (logged once per run)", e);
     }
 
     /**
