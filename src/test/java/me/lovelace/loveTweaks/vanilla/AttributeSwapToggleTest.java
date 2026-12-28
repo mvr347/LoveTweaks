@@ -63,6 +63,13 @@ class AttributeSwapToggleTest {
     }
 
     @Test
+    void soulshaleNeedsNoToggle() {
+        assertTrue(AttributeSwapToggle.swapsWithoutToggle("Soulshale-Paper-compatible"));
+        assertFalse(AttributeSwapToggle.swapsWithoutToggle("Paper"));
+        assertFalse(AttributeSwapToggle.swapsWithoutToggle("Purpur"));
+    }
+
+    @Test
     void missingPaperInternalsIsANoOp() {
         AttributeSwapToggle toggle = new AttributeSwapToggle(Logger.getAnonymousLogger(), () -> null);
         assertDoesNotThrow(() -> toggle.apply(true));
