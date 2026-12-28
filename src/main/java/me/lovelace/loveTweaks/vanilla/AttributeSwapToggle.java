@@ -29,6 +29,14 @@ public final class AttributeSwapToggle {
         this.settingsSource = settingsSource;
     }
 
+    /**
+     * Soulshale (checked at c972f68) applies a new item's attributes only in the player's tick, as vanilla does,
+     * so swapping already works there and it has no Paper switch to write.
+     */
+    public static boolean swapsWithoutToggle(String serverName) {
+        return serverName.startsWith("Soulshale");
+    }
+
     /** Toggle bound to the real Paper configuration. */
     public static AttributeSwapToggle forPaper(Logger log) {
         return new AttributeSwapToggle(log, AttributeSwapToggle::paperSettings);

@@ -76,7 +76,11 @@ public final class LoveTweaks extends JavaPlugin {
         loveTweaksConfig = new LoveTweaksConfig(this);
         getLogger().info("LoveTweaks config loaded.");
 
-        attributeSwapToggle = me.lovelace.loveTweaks.vanilla.AttributeSwapToggle.forPaper(getLogger());
+        if (!me.lovelace.loveTweaks.vanilla.AttributeSwapToggle.swapsWithoutToggle(getServer().getName())) {
+            attributeSwapToggle = me.lovelace.loveTweaks.vanilla.AttributeSwapToggle.forPaper(getLogger());
+        } else if (!loveTweaksConfig.isAttributeSwapEnabled()) {
+            getLogger().warning("vanilla.attribute-swap.enabled: false на Soulshale не действует: ядро не умеет блокировать attribute swap.");
+        }
         applyAttributeSwap();
         // Paper rebuilds its config on /paper reload, which resets the switch; keep re-applying it.
         attributeSwapTask = getServer().getScheduler().runTaskTimer(this, this::applyAttributeSwap, 600L, 600L);
