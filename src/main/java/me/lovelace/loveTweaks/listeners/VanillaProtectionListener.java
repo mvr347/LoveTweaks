@@ -6,6 +6,7 @@ import me.lovelace.loveTweaks.LoveTweaks;
 import me.lovelace.loveTweaks.utils.GuiItemUtil;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
+import me.lovelace.loveTweaks.utils.AdvancementPack;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRule;
 import org.bukkit.NamespacedKey;
@@ -23,7 +24,10 @@ import org.bukkit.event.world.WorldLoadEvent;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Iterator;
+import java.util.List;
 
 /**
  * Обработчик отключения ванильных ограничений:
@@ -47,11 +51,39 @@ public class VanillaProtectionListener implements Listener {
      * Применяет настройки игровых правил ко всем загруженным мирам.
      */
     public void applyGameRules() {
+        syncAdvancementPack();
         if (!plugin.getLoveTweaksConfig().isDisableAdvancements()) {
             return;
         }
         for (World world : Bukkit.getWorlds()) {
             setAdvancementGameRule(world);
+        }
+    }
+
+    /**
+     * With advancements off the server should not load them at all: the cancelling handler below only
+     * covers the run before the pack is read and advancements other packs add.
+     */
+    private void syncAdvancementPack() {
+        List<World> worlds = Bukkit.getWorlds();
+        if (worlds.isEmpty()) {
+            return;
+        }
+        try {
+            Path level = AdvancementPack.levelFolder(worlds.get(0).getWorldFolder().toPath());
+            if (level == null) {
+                plugin.getLogger().warning("Папка мира с level.dat не найдена: датапак отключения достижений не записан.");
+                return;
+            }
+            AdvancementPack.Change change =
+                    AdvancementPack.sync(level, plugin.getLoveTweaksConfig().isDisableAdvancements());
+            if (change != AdvancementPack.Change.NONE) {
+                plugin.getLogger().info("Датапак отключения достижений "
+                        + (change == AdvancementPack.Change.ADDED ? "записан" : "удалён")
+                        + ": вступит в силу после перезапуска сервера.");
+            }
+        } catch (IOException e) {
+            plugin.getLogger().warning("Не удалось обновить датапак отключения достижений: " + e);
         }
     }
 
