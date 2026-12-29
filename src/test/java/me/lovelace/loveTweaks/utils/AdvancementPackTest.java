@@ -34,11 +34,12 @@ class AdvancementPackTest {
     void leavesAPackItDidNotWrite() throws IOException {
         Path meta = Files.createDirectories(level.resolve("datapacks").resolve(AdvancementPack.FOLDER))
                 .resolve("pack.mcmeta");
-        Files.writeString(meta, "{}");
+        String foreign = "{\"pack\": {\"description\": \"Backup of LoveTweaks: vanilla advancements are off\"}}";
+        Files.writeString(meta, foreign);
 
         assertEquals(AdvancementPack.Change.FOREIGN, AdvancementPack.sync(level, true));
         assertEquals(AdvancementPack.Change.FOREIGN, AdvancementPack.sync(level, false));
-        assertEquals("{}", Files.readString(meta));
+        assertEquals(foreign, Files.readString(meta));
     }
 
     @Test

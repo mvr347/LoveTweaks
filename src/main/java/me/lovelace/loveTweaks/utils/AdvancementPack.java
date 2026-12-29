@@ -28,8 +28,8 @@ public final class AdvancementPack {
             }
             """;
 
-    /** The description marks the pack as ours. */
-    private static final String MARK = "LoveTweaks: vanilla advancements are off";
+    /** The whole description field, as written above, marks the pack as ours. */
+    private static final String MARK = "\"description\": \"LoveTweaks: vanilla advancements are off\"";
 
     /** {@code FOREIGN}: the folder holds a pack this class did not write; it is left alone. */
     public enum Change { NONE, ADDED, REMOVED, FOREIGN }
