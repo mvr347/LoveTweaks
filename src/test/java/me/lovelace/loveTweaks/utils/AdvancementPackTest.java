@@ -31,6 +31,17 @@ class AdvancementPackTest {
     }
 
     @Test
+    void leavesAPackItDidNotWrite() throws IOException {
+        Path meta = Files.createDirectories(level.resolve("datapacks").resolve(AdvancementPack.FOLDER))
+                .resolve("pack.mcmeta");
+        Files.writeString(meta, "{}");
+
+        assertEquals(AdvancementPack.Change.FOREIGN, AdvancementPack.sync(level, true));
+        assertEquals(AdvancementPack.Change.FOREIGN, AdvancementPack.sync(level, false));
+        assertEquals("{}", Files.readString(meta));
+    }
+
+    @Test
     void findsTheFolderWithLevelDat() throws IOException {
         Path dimension = Files.createDirectories(level.resolve("dimensions/minecraft/overworld"));
         assertNull(AdvancementPack.levelFolder(dimension));

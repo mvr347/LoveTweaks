@@ -28,7 +28,11 @@ public final class AdvancementPack {
             }
             """;
 
-    public enum Change { NONE, ADDED, REMOVED }
+    /** The description marks the pack as ours. */
+    private static final String MARK = "LoveTweaks: vanilla advancements are off";
+
+    /** {@code FOREIGN}: the folder holds a pack this class did not write; it is left alone. */
+    public enum Change { NONE, ADDED, REMOVED, FOREIGN }
 
     private AdvancementPack() {}
 
@@ -46,15 +50,19 @@ public final class AdvancementPack {
     public static Change sync(Path levelFolder, boolean disabled) throws IOException {
         Path pack = levelFolder.resolve("datapacks").resolve(FOLDER);
         Path meta = pack.resolve("pack.mcmeta");
+        String present = Files.isRegularFile(meta) ? Files.readString(meta, StandardCharsets.UTF_8) : null;
+        if (present != null && !present.contains(MARK)) {
+            return Change.FOREIGN;
+        }
         if (disabled) {
-            if (Files.isRegularFile(meta) && MCMETA.equals(Files.readString(meta, StandardCharsets.UTF_8))) {
+            if (MCMETA.equals(present)) {
                 return Change.NONE;
             }
             Files.createDirectories(pack);
             Files.writeString(meta, MCMETA, StandardCharsets.UTF_8);
             return Change.ADDED;
         }
-        if (!Files.exists(meta)) {
+        if (present == null) {
             return Change.NONE;
         }
         Files.delete(meta);

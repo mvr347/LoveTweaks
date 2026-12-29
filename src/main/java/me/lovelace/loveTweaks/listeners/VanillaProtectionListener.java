@@ -77,7 +77,9 @@ public class VanillaProtectionListener implements Listener {
             }
             AdvancementPack.Change change =
                     AdvancementPack.sync(level, plugin.getLoveTweaksConfig().isDisableAdvancements());
-            if (change != AdvancementPack.Change.NONE) {
+            if (change == AdvancementPack.Change.FOREIGN) {
+                plugin.getLogger().warning("В " + AdvancementPack.FOLDER + " лежит чужой датапак: не трогаю его.");
+            } else if (change != AdvancementPack.Change.NONE) {
                 plugin.getLogger().info("Датапак отключения достижений "
                         + (change == AdvancementPack.Change.ADDED ? "записан" : "удалён")
                         + ": вступит в силу после перезапуска сервера.");
