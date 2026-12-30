@@ -44,6 +44,7 @@ public final class LoveTweaks extends JavaPlugin {
     private me.lovelace.loveTweaks.diagnostics.LungeTrace lungeTrace;
     public me.lovelace.loveTweaks.diagnostics.LungeTrace getLungeTrace(){return lungeTrace;}
     private CustomEnchantManager customEnchantManager;
+    private me.lovelace.loveTweaks.items.DaggerRecipes daggerRecipes;
 
     private me.lovelace.loveTweaks.repair.Blacksmith blacksmith;
     private NpcIntegration npcIntegration;
@@ -147,6 +148,10 @@ public final class LoveTweaks extends JavaPlugin {
         customEnchantManager = new CustomEnchantManager(this);
         getServer().getPluginManager().registerEvents(new CustomEnchantListener(this, customEnchantManager), this);
         getLogger().info("Custom enchantments initialized.");
+
+        daggerRecipes = new me.lovelace.loveTweaks.items.DaggerRecipes(this, customEnchantManager);
+        getServer().getPluginManager().registerEvents(daggerRecipes, this);
+        daggerRecipes.start();
         magnetTask = getServer().getScheduler().runTaskTimer(this, new MagnetTask(this, customEnchantManager),
                 MagnetTask.INTERVAL_TICKS, MagnetTask.INTERVAL_TICKS);
 
@@ -172,6 +177,11 @@ public final class LoveTweaks extends JavaPlugin {
 
         // Herald broadcast task
         startHeraldBroadcastTask();
+    }
+
+    /** Called by LoveEssential's /craftguide by reflection: the icon to show for an ingredient, null to keep the material. */
+    public org.bukkit.inventory.ItemStack craftGuideIngredient(String recipeKey, org.bukkit.Material shown) {
+        return daggerRecipes == null ? null : daggerRecipes.guideIngredient(recipeKey, shown);
     }
 
     /**
