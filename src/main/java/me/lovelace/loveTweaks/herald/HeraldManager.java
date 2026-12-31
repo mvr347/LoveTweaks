@@ -1,5 +1,6 @@
 package me.lovelace.loveTweaks.herald;
 
+import me.lovelace.loveTweaks.utils.NpcTax;
 import dev.lovelace.lovecore.api.LoveCore;
 import dev.lovelace.lovecore.api.economy.LoveEconomy;
 import me.lovelace.loveTweaks.LoveTweaks;
@@ -118,6 +119,11 @@ public class HeraldManager {
         return Math.max(minCost, Math.min(maxCost, cost));
     }
 
+    /** What this player pays for the slot, reputation tax included. */
+    public long computeCost(UUID playerId, int durationMinutes, int messageLength) {
+        return NpcTax.apply(playerId, computeCost(durationMinutes, messageLength));
+    }
+
     private static double clamp01(double value) {
         return Math.max(0.0, Math.min(1.0, value));
     }
@@ -162,7 +168,7 @@ public class HeraldManager {
 
         // /lea bypass lifts the price only; the slot order, the one-slot limit and the profanity check above still apply.
         if (!me.lovelace.loveTweaks.utils.Bypass.active(player)) {
-            long cost = computeCost(durationMinutes, message.length());
+            long cost = computeCost(player.getUniqueId(), durationMinutes, message.length());
             var economy = LoveCore.service(LoveEconomy.class);
             if (economy.isEmpty() || !economy.get().has(player, cost)) {
                 return PurchaseResult.INSUFFICIENT_FUNDS;
