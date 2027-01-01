@@ -1,5 +1,6 @@
 package me.lovelace.loveTweaks.repair;
 
+import me.lovelace.loveTweaks.utils.NpcTax;
 import dev.lovelace.lovecore.api.economy.LoveEconomy;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Item;
@@ -32,7 +33,11 @@ public final class RepairService {
     public long secondsLeft(UUID owner) { return Math.max(0, (order(owner).readyAt() - clock.getAsLong() + 999) / 1000); }
     public Optional<LoveEconomy> economy() { return economy.get(); }
     public RepairSettings.Quote quote(UUID owner) {
-        return settings.get().quote(order(owner).items(), economy.get().orElseThrow());
+        return taxed(owner, settings.get().quote(order(owner).items(), economy.get().orElseThrow()));
+    }
+    /** The reputation tax is part of the quote, so the menu shows exactly what gets charged. */
+    private static RepairSettings.Quote taxed(UUID owner, RepairSettings.Quote quote) {
+        return new RepairSettings.Quote(NpcTax.apply(owner, quote.price()), quote.seconds());
     }
     private void commit(UUID owner, RepairOrder order) throws Exception {
         store.save(owner, order);
@@ -59,7 +64,7 @@ public final class RepairService {
         // Reject any invalid persisted item, including changes to its custom durability on upgrade.
         for (ItemStack item : order.items()) if (item != null && !RepairSettings.accepts(item))
             throw new IllegalArgumentException("В заказе есть предмет, который нельзя починить");
-        var quote = settings.get().quote(order.items(), money.get());
+        var quote = taxed(id, settings.get().quote(order.items(), money.get()));
         long finish = Math.addExact(clock.getAsLong(), Math.multiplyExact(quote.seconds(), 1000));
         ItemStack[] before = copy(player.getInventory().getStorageContents());
         // LoveEconomy may drop change when the wallet has no room. Track that change during

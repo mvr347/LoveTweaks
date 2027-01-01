@@ -138,7 +138,7 @@ public final class HeraldPurchaseGUI {
         var cfg = plugin.getLoveTweaksConfig();
         String message = holder.pendingMessage();
         int messageLength = message == null ? 0 : message.length();
-        long cost = plugin.getHeraldManager().computeCost(holder.durationMinutes(), messageLength);
+        long cost = plugin.getHeraldManager().computeCost(player.getUniqueId(), holder.durationMinutes(), messageLength);
         String formattedCost = heraldGui.formatCost(cost);
 
         List<String> lore = new ArrayList<>();
@@ -163,7 +163,7 @@ public final class HeraldPurchaseGUI {
             return GuiItemUtil.buildItem(player, heraldGui.blockedMaterial(), heraldGui.confirmDisabledName(), heraldGui.confirmDisabledLore());
         }
 
-        long cost = plugin.getHeraldManager().computeCost(holder.durationMinutes(), message.length());
+        long cost = plugin.getHeraldManager().computeCost(player.getUniqueId(), holder.durationMinutes(), message.length());
         String formattedCost = heraldGui.formatCost(cost);
 
         var economy = LoveCore.service(LoveEconomy.class);
