@@ -95,11 +95,47 @@ public enum CustomEnchantType {
                     "Притягивает предметы в радиусе 3 блоков",
                     "Притягивает предметы в радиусе 5 блоков"
             }
+    ),
+    // 2027-01-02: the three former ExecutableItems books; those only worked when the book itself was swung.
+    KROVOTOCHENIE(
+            "krovotochenie",
+            "Кровотечение",
+            2,
+            Target.WEAPON,
+            null,
+            new String[]{
+                    "При ударе: 0.5 сердца каждые 2 сек, три раза",
+                    "При ударе: 1 сердце каждые 1.5 сек, три раза"
+            }
+    ),
+    BRONELOM(
+            "bronelom",
+            "Бронеломщик",
+            2,
+            Target.WEAPON,
+            "socrushenie",
+            new String[]{
+                    "После удара броня цели меньше на 2 в течение 5 сек",
+                    "После удара броня цели меньше на 4 в течение 5 сек"
+            }
+    ),
+    TVERDOST(
+            "tverdost",
+            "Твёрдость",
+            1,
+            Target.CHESTPLATE,
+            null,
+            new String[]{
+                    "+4 к броне"
+            }
     );
 
     public enum Target {
         DAGGER("Кинжал"),
-        LEGGINGS("Штаны");
+        LEGGINGS("Штаны"),
+        /** Swords, axes and daggers. */
+        WEAPON("Оружие"),
+        CHESTPLATE("Нагрудник");
 
         private final String displayName;
 

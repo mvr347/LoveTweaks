@@ -21,6 +21,7 @@ import org.bukkit.event.inventory.PrepareGrindstoneEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.AnvilInventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.jetbrains.annotations.NotNull;
@@ -43,6 +44,12 @@ public class CustomEnchantListener implements Listener {
     private final Map<UUID, Long> lastBackstabTime = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> lastBackstabTarget = new ConcurrentHashMap<>();
 
+    /** «Бронеломщик»: until when the victim counts as wearing {@code armor} points less. */
+    private record Broken(long until, double armor) {}
+
+    private final Map<UUID, Broken> broken = new ConcurrentHashMap<>();
+    private final Map<UUID, BukkitTask> bleeding = new ConcurrentHashMap<>();
+
     public CustomEnchantListener(@NotNull LoveTweaks plugin, @NotNull CustomEnchantManager manager) {
         this.plugin = plugin;
         this.manager = manager;
@@ -60,9 +67,21 @@ public class CustomEnchantListener implements Listener {
             return;
         }
 
+        // Victim side first: «Твёрдость» adds armor, an active «Бронеломщик» takes it away, whoever attacks.
+        shiftArmor(event, victim);
+
         ItemStack weapon = attacker.getInventory().getItemInMainHand();
         if (weapon.getType().isAir()) {
             return;
+        }
+
+        int bronelom = manager.getLevel(weapon, CustomEnchantType.BRONELOM);
+        if (bronelom > 0) {
+            broken.put(victim.getUniqueId(), new Broken(System.currentTimeMillis() + 5000, bronelom * 2.0));
+        }
+        int bleed = manager.getLevel(weapon, CustomEnchantType.KROVOTOCHENIE);
+        if (bleed > 0) {
+            bleed(victim, bleed);
         }
 
         // 1. Изнурение (Mining Fatigue on hit)
@@ -152,9 +171,63 @@ public class CustomEnchantListener implements Listener {
         }
     }
 
+    /** Blows of mobs must meet «Твёрдость» too; player blows are handled with the weapon effects. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onMobDamage(EntityDamageByEntityEvent event) {
+        if (plugin.getLoveTweaksConfig().isCustomEnchantmentsEnabled()
+                && !(event.getDamager() instanceof Player) && event.getEntity() instanceof Player victim) {
+            shiftArmor(event, victim);
+        }
+    }
+
+    private void shiftArmor(EntityDamageByEntityEvent event, LivingEntity victim) {
+        double shift = 0;
+        if (victim instanceof Player player) {
+            ItemStack chest = player.getInventory().getChestplate();
+            if (chest != null && manager.getLevel(chest, CustomEnchantType.TVERDOST) > 0) shift += 4;
+        }
+        Broken debuff = broken.get(victim.getUniqueId());
+        if (debuff != null) {
+            if (debuff.until() < System.currentTimeMillis()) broken.remove(victim.getUniqueId());
+            else shift -= debuff.armor();
+        }
+        if (shift == 0) return;
+        AttributeInstance armor = victim.getAttribute(Attribute.ARMOR);
+        AttributeInstance toughness = victim.getAttribute(Attribute.ARMOR_TOUGHNESS);
+        event.setDamage(event.getDamage() * armorShift(
+                armor != null ? armor.getValue() : 0,
+                toughness != null ? toughness.getValue() : 0,
+                event.getDamage(), shift));
+    }
+
+    /** Three ticks of damage; a new hit starts over instead of stacking. */
+    private void bleed(LivingEntity victim, int level) {
+        UUID id = victim.getUniqueId();
+        double amount = level == 1 ? 1.0 : 2.0;
+        long period = level == 1 ? 40L : 30L;
+        BukkitTask old = bleeding.remove(id);
+        if (old != null) old.cancel();
+        int[] left = {3};
+        bleeding.put(id, plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
+            if (left[0]-- <= 0 || victim.isDead() || !victim.isValid()) {
+                BukkitTask done = bleeding.remove(id);
+                if (done != null) done.cancel();
+                return;
+            }
+            victim.damage(amount);
+        }, period, period));
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerDeath(PlayerDeathEvent event) {
+        stopEffects(event.getEntity().getUniqueId());
         handleDeath(event.getEntity());
+    }
+
+    private void stopEffects(UUID id) {
+        broken.remove(id);
+        BukkitTask task = bleeding.remove(id);
+        if (task != null) task.cancel();
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -228,8 +301,7 @@ public class CustomEnchantListener implements Listener {
         // Determine if left is an applicable target
         boolean isBookToBook = manager.isBook(left) && manager.isBook(right);
         boolean isTargetValid = isBookToBook
-                || (manager.isDagger(left) && rightEnchants.keySet().stream().allMatch(t -> t.getTarget() == CustomEnchantType.Target.DAGGER))
-                || (manager.isLeggings(left) && rightEnchants.keySet().stream().allMatch(t -> t.getTarget() == CustomEnchantType.Target.LEGGINGS));
+                || rightEnchants.keySet().stream().allMatch(t -> manager.isApplicable(t, left));
 
         if (!isTargetValid) {
             return;
@@ -348,6 +420,7 @@ public class CustomEnchantListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
+        stopEffects(id);
         hitCombo.remove(id);
         lastHit.remove(id);
         lastBackstabTime.remove(id);
@@ -368,6 +441,14 @@ public class CustomEnchantListener implements Listener {
     public static double armorTaken(double armor, double toughness, double damage) {
         double defence = Math.min(20.0, Math.max(armor / 5.0, armor - damage / (2.0 + toughness / 4.0)));
         return 1.0 - defence / 25.0;
+    }
+
+    /** Factor for the base damage so that the target takes as much as if it wore {@code shift} more armor points. */
+    public static double armorShift(double armor, double toughness, double damage, double shift) {
+        if (damage <= 0) {
+            return 1.0;
+        }
+        return armorTaken(Math.max(0.0, armor + shift), toughness, damage) / armorTaken(armor, toughness, damage);
     }
 
     /**

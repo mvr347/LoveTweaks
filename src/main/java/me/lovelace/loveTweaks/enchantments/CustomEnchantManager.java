@@ -217,6 +217,10 @@ public class CustomEnchantManager {
             return isDagger(item);
         } else if (type.getTarget() == CustomEnchantType.Target.LEGGINGS) {
             return isLeggings(item);
+        } else if (type.getTarget() == CustomEnchantType.Target.WEAPON) {
+            return isSword(item) || item.getType().name().endsWith("_AXE") || isDagger(item);
+        } else if (type.getTarget() == CustomEnchantType.Target.CHESTPLATE) {
+            return item.getType().name().endsWith("_CHESTPLATE");
         }
         return false;
     }
