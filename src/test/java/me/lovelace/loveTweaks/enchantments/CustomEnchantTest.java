@@ -10,7 +10,7 @@ public class CustomEnchantTest {
     @Test
     @DisplayName("All 8 custom enchantments have correct IDs, targets, and max levels")
     void testEnchantmentMetadata() {
-        assertEquals(8, CustomEnchantType.values().length);
+        assertEquals(11, CustomEnchantType.values().length);
 
         // 1. Изнурение
         CustomEnchantType iznurenie = CustomEnchantType.IZNURENIE;

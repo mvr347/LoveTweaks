@@ -36,7 +36,7 @@ import java.util.Locale;
  */
 public class LoveTweaksAdminCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBCOMMANDS = List.of("reload", "givescroll", "givecoordscroll", "givepurification", "givebook", "herald", "blacksmith", "hunger", "lunge", "help");
+    private static final List<String> SUBCOMMANDS = List.of("reload", "givescroll", "givecoordscroll", "givepurification", "givebook", "vampirism", "herald", "blacksmith", "hunger", "lunge", "help");
     private static final List<String> HERALD_SUBCOMMANDS = List.of("bind", "unbind", "clear", "open");
 
     private final LoveTweaks plugin;
@@ -72,6 +72,11 @@ public class LoveTweaksAdminCommand implements CommandExecutor, TabCompleter {
             case "givepurification", "givepurificationpotion" -> handleGivePurification(sender, args);
             case "givebook" -> handleGiveBook(sender, args);
             case "herald" -> handleHerald(sender, args);
+            // Run by the ExecutableItems vampire potion when it is drunk.
+            case "vampirism" -> {
+                Player target = args.length > 1 ? plugin.getServer().getPlayerExact(args[1]) : null;
+                if (target != null) plugin.getVampirism().drink(target.getUniqueId());
+            }
             case "blacksmith" -> {
                 if (plugin.getBlacksmith() != null) plugin.getBlacksmith().command(sender, args);
                 else sender.sendMessage("§cКузнец недоступен: проверьте ошибки загрузки blacksmith.db в консоли.");

@@ -60,6 +60,8 @@ public final class LoveTweaks extends JavaPlugin {
     private me.lovelace.loveTweaks.vanilla.AttributeSwapToggle attributeSwapToggle;
     private org.bukkit.scheduler.BukkitTask attributeSwapTask;
 
+    private final me.lovelace.loveTweaks.listeners.VampirismListener vampirism = new me.lovelace.loveTweaks.listeners.VampirismListener();
+
     @Override
     public void onEnable() {
         // Apply the bundled style update before any module reads its documents.
@@ -147,6 +149,7 @@ public final class LoveTweaks extends JavaPlugin {
 
         customEnchantManager = new CustomEnchantManager(this);
         getServer().getPluginManager().registerEvents(new CustomEnchantListener(this, customEnchantManager), this);
+        getServer().getPluginManager().registerEvents(vampirism, this);
         getLogger().info("Custom enchantments initialized.");
 
         daggerRecipes = new me.lovelace.loveTweaks.items.DaggerRecipes(this, customEnchantManager);
@@ -320,5 +323,6 @@ public final class LoveTweaks extends JavaPlugin {
     public EnderChestListener getEnderChestListener() { return enderChestListener; }
     public MilkListener getMilkListener() { return milkListener; }
     public BrewingListener getBrewingListener() { return brewingListener; }
+    public me.lovelace.loveTweaks.listeners.VampirismListener getVampirism() { return vampirism; }
     public CustomEnchantManager getCustomEnchantManager() { return customEnchantManager; }
 }
